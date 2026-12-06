@@ -1,6 +1,6 @@
 <?php
 // Text
-$_['text_footer']   = '<hr>&copy; 2009-' . date('Y') . ' Всі права захищені.';
+$_['text_footer'] = '© NanoChemical Group. All rights reserved.';
 $_['text_version']  = '<div class="alert">
   <i class="fa fa-download"></i> Магазин модулів для 
   <a target="_blank" href="https://ocmod.net/ua/moduli/"> Opencart %s <i class="fa fa-external-link"></i></a>
