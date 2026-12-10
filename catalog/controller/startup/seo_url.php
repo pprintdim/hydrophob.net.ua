@@ -31,6 +31,11 @@ class ControllerStartupSeoUrl extends Controller {
 		// контент різним відвідувачам, а Google бачив лише один варіант.
 		$this->applyUrlLanguage();
 
+		// Прямі заходи на index.php?route=... ведемо 301-м на ЧПУ (як на hydrophob.ua),
+		// інакше в кожної сторінки два робочі URL. Лише звичайні GET-переходи:
+		// POST, ajax і роути без слага (rewrite лишає index.php?route=) не чіпаємо.
+		$this->redirectRouteToSeo();
+
 		// Decode URL
 		if (isset($this->request->get['_route_'])) {
 			$parts = explode('/', $this->request->get['_route_']);
@@ -208,6 +213,7 @@ class ControllerStartupSeoUrl extends Controller {
 		// магазину запам'ятовуємо — вона потрібна для hreflang x-default
 		$this->registry->set('config_language_default', $default);
 		$prefix_language = '';
+		$url_prefix = '';
 
 		if (isset($this->request->get['_route_'])) {
 			$route = ltrim((string)$this->request->get['_route_'], '/');
@@ -220,6 +226,7 @@ class ControllerStartupSeoUrl extends Controller {
 					}
 
 					$prefix_language = $code;
+					$url_prefix = $prefix;
 					// далі по коду адреса розбирається вже без мовного сегмента
 					$this->request->get['_route_'] = (string)substr($route, strlen($prefix) + 1);
 
@@ -232,6 +239,13 @@ class ControllerStartupSeoUrl extends Controller {
 			if ($prefix_language === '') {
 				$prefix_language = $default;
 			}
+		} elseif (!isset($this->request->get['route'])) {
+			// Головна `/` приходить без `_route_` взагалі, тож гілка вище її не
+			// зачіпала і мова бралася з сесії: після візиту на /ru/ українська
+			// головна віддавала російський контент. Чиста адреса без префікса —
+			// завжди мова за замовчуванням. Прямі index.php?route=... (ajax)
+			// сюди не потрапляють, у них мова береться з сесії нижче.
+			$prefix_language = $default;
 		}
 
 		// прямі виклики index.php?route=... (ajax) префікса не мають — беремо
@@ -248,10 +262,34 @@ class ControllerStartupSeoUrl extends Controller {
 		$languages = $this->getActiveLanguages();
 
 		if (!isset($languages[$prefix_language])) {
+			// мову вимкнули в адмінці, а адреса з її префіксом лишилась —
+			// ведемо на ту саму сторінку мовою за замовчуванням, щоб не
+			// плодити дублів під мертвим префіксом
+			if ($url_prefix !== '' && $this->request->server['REQUEST_METHOD'] === 'GET') {
+				$query = $this->request->get;
+				unset($query['_route_'], $query['route']);
+
+				$target = rtrim($this->config->get('config_url'), '/') . '/' . ltrim((string)$this->request->get['_route_'], '/');
+
+				if ($query) {
+					$target .= '?' . http_build_query($query);
+				}
+
+				$this->response->redirect($target, 301);
+			}
+
 			return;
 		}
 
 		$this->session->data['language'] = $prefix_language;
+
+		// startup/startup виставляє куку раніше — зі старим значенням, тож на
+		// /ru/ лишалося language=uk-ua. Узгоджуємо її з мовою самої адреси,
+		// інакше нова вкладка чи втрачена сесія віддадуть не ту мову.
+		if (!isset($this->request->cookie['language']) || $this->request->cookie['language'] !== $prefix_language) {
+			setcookie('language', $prefix_language, time() + 60 * 60 * 24 * 30, '/');
+			$this->request->cookie['language'] = $prefix_language;
+		}
 
 		if ((string)$this->config->get('config_language') !== $prefix_language
 			|| (int)$this->config->get('config_language_id') !== (int)$languages[$prefix_language]['language_id']) {
@@ -290,7 +328,62 @@ class ControllerStartupSeoUrl extends Controller {
 		return '';
 	}
 
+	private function redirectRouteToSeo() {
+		if (!$this->config->get('config_seo_url') || !isset($this->request->get['route']) || isset($this->request->get['_route_'])) {
+			return;
+		}
+
+		if ($this->request->server['REQUEST_METHOD'] != 'GET' || !empty($this->request->server['HTTP_X_REQUESTED_WITH']) || isset($this->request->get['ajax'])) {
+			return;
+		}
+
+		$route = (string)$this->request->get['route'];
+
+		// службові роути й методи контролерів (product/product/review тощо) — без редіректу
+		if (!preg_match('#^[a-z0-9_]+/[a-z0-9_]+$#', $route) && $route != 'product/manufacturer/info') {
+			return;
+		}
+
+		if (preg_match('#^(extension|api|startup|event|tool|feed|error)/#', $route) || (strpos($route, 'common/') === 0 && $route != 'common/home')) {
+			return;
+		}
+
+		// вхід/реєстрація/кабінет гостя самі роблять один 301 на попап входу
+		if (in_array($route, array('account/login', 'account/register', 'account/forgotten')) || (strpos($route, 'account/') === 0 && !$this->customer->isLogged())) {
+			return;
+		}
+
+		$args = $this->request->get;
+
+		unset($args['route'], $args['_route_']);
+
+		$url = '';
+
+		foreach ($args as $key => $value) {
+			if (is_array($value)) {
+				$value = implode(',', $value);
+			}
+
+			$url .= '&' . $key . '=' . urlencode((string)$value);
+		}
+
+		$link = str_replace('&amp;', '&', $this->url->link($route, trim($url, '&')));
+
+		if (strpos($link, 'index.php?route=') === false) {
+			$this->response->redirect($link, 301);
+		}
+	}
+
 	public function rewrite($link) {
+		// Окремих сторінок входу/реєстрації немає (вхід — попапом з кодом на email):
+		// усі посилання на account/login|register|forgotten ведуть на головну з ?auth=…,
+		// де JS відкриває попап. Так і гостьові редіректи з кабінету йдуть одним кроком.
+		// Виняток — вхід адміна «під покупцем» (account/login&token=…): його обробляє сам контролер.
+		if (strpos($link, 'token=') === false) {
+			$link = preg_replace('#([?&]route=)account/(?:login|forgotten)(?=&|$)#', '$1common/home&auth=login', $link);
+			$link = preg_replace('#([?&]route=)account/register(?=&|$)#', '$1common/home&auth=register', $link);
+		}
+
 		$url_info = parse_url(str_replace('&amp;', '&', $link));
 
 		$url = '';

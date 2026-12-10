@@ -80,10 +80,21 @@
         return false;
     }
 
+    // Спільна форма відповіді групи: error — загальний текст, errors — мапа
+    // полів. Старий формат (error як обʼєкт) теж підтримуємо.
     function firstError(json) {
-        if (!json || !json.error) return null;
-        var keys = Object.keys(json.error);
-        return keys.length ? json.error[keys[0]] : null;
+        if (!json) return null;
+
+        if (typeof json.error === 'string' && json.error) return json.error;
+
+        var fields = (json.errors && typeof json.errors === 'object')
+            ? json.errors
+            : (json.error && typeof json.error === 'object' ? json.error : null);
+
+        if (!fields) return null;
+
+        var keys = Object.keys(fields);
+        return keys.length ? fields[keys[0]] : null;
     }
 
     function openModal() {
@@ -92,12 +103,15 @@
         cells.forEach(function (c) { c.value = ''; });
         clearError();
         syncConfirm();
+        // пастка фокусу поверх попапа-форми; фокус сам ставимо на першу клітинку
+        if (window.hpModalA11y) window.hpModalA11y.open(modal, { initialFocus: false });
         setTimeout(function () { cells[0].focus(); }, 60);
     }
 
     function closeModal() {
         modal.hidden = true;
         document.documentElement.style.overflow = '';
+        if (window.hpModalA11y) window.hpModalA11y.close(modal);
         if (timer) { clearInterval(timer); timer = null; }
         ctx = null;
     }
@@ -127,6 +141,11 @@
     function syncConfirm() {
         var full = code().length === 6;
         confirmBtn.setAttribute('aria-disabled', full ? 'false' : 'true');
+
+        // код набрано повністю — підтверджуємо самі, зайвий клік ні до чого
+        if (full) {
+            setTimeout(function () { confirmBtn.click(); }, 120);
+        }
     }
 
     cells.forEach(function (cell, i) {
@@ -342,4 +361,115 @@
             sync();
         });
     })();
+})();
+
+/* Попап входу/реєстрації замість окремих сторінок (/vhid, реєстрація).
+   Відкривається з ?auth=login|register (туди 301-ять старі адреси й ведуть
+   усі посилання на account/login|register) і з [data-auth-open] без переходу.
+   Код на email далі веде спільна OTP-модалка вище ([data-code-trigger]). */
+(function () {
+    var modal = document.querySelector('[data-auth-modal]');
+    if (!modal) return;
+
+    var form = modal.querySelector('[data-auth-form]');
+    var trigger = modal.querySelector('[data-code-trigger]');
+    var agree = form.querySelector('input[name="agree"]');
+    var tabs = [].slice.call(modal.querySelectorAll('[data-auth-tab]'));
+    var mode = 'login';
+
+    function firstField() {
+        return form.querySelector(mode === 'register' ? '[name="firstname"]' : '[name="email"]');
+    }
+
+    function setMode(next) {
+        mode = next === 'register' ? 'register' : 'login';
+        var reg = mode === 'register';
+
+        tabs.forEach(function (tab) {
+            var on = tab.getAttribute('data-auth-tab') === mode;
+            tab.classList.toggle('is-active', on);
+            tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+
+        modal.querySelectorAll('[data-auth-register]').forEach(function (el) { el.hidden = !reg; });
+        modal.querySelectorAll('[data-auth-title], [data-auth-lead]').forEach(function (el) {
+            el.hidden = (el.getAttribute('data-auth-title') || el.getAttribute('data-auth-lead')) !== mode;
+        });
+
+        // згода потрібна лише реєстрації; у вході прихований чекбокс не блокує кнопку
+        if (!reg && agree && !agree.checked) {
+            agree.checked = true;
+            agree.dispatchEvent(new Event('change'));
+        }
+
+        var title = modal.querySelector('[data-auth-title="' + mode + '"]');
+        trigger.setAttribute('data-code-type', mode);
+        trigger.setAttribute('data-code-title', title ? title.textContent.trim() : '');
+
+        form.querySelectorAll('[data-code-field-error]').forEach(function (el) { el.remove(); });
+        form.querySelectorAll('.has-code-error').forEach(function (el) { el.classList.remove('has-code-error'); });
+    }
+
+    function close() {
+        if (modal.hidden) return;
+        modal.hidden = true;
+        document.documentElement.style.overflow = '';
+        if (window.hpModalA11y) window.hpModalA11y.close(modal);
+    }
+
+    function open(next) {
+        setMode(next);
+        modal.hidden = false;
+        document.documentElement.style.overflow = 'hidden';
+        if (window.hpModalA11y) window.hpModalA11y.open(modal, { initialFocus: false });
+        setTimeout(function () { var f = firstField(); if (f) f.focus(); }, 60);
+    }
+
+    tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+            setMode(tab.getAttribute('data-auth-tab'));
+            var f = firstField();
+            if (f) f.focus();
+        });
+    });
+
+    modal.addEventListener('click', function (e) {
+        if (e.target === modal || e.target.closest('[data-auth-close]')) close();
+    });
+
+    // Escape закриває попап, лише коли поверх нього не відкрита модалка коду
+    // (capture — щоб перевірити її стан раніше, ніж вона сама закриється)
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' || modal.hidden) return;
+        var code = document.querySelector('[data-code-modal]');
+        if (code && !code.hidden) return;
+        close();
+    }, true);
+
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+
+    // посилання на вхід/реєстрацію відкривають попап на місці, без переходу
+    document.addEventListener('click', function (e) {
+        var link = e.target.closest('[data-auth-open], a[href*="auth=login"], a[href*="auth=register"]');
+        if (!link || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+
+        var next = link.getAttribute('data-auth-open');
+        if (!next && link.href) {
+            try { next = new URL(link.href, window.location.href).searchParams.get('auth'); } catch (err) { next = null; }
+        }
+        if (next !== 'login' && next !== 'register') return;
+
+        e.preventDefault();
+        open(next);
+    });
+
+    var params = new URLSearchParams(window.location.search);
+    var requested = params.get('auth');
+
+    if (requested === 'login' || requested === 'register') {
+        params.delete('auth');
+        var query = params.toString();
+        window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
+        open(requested);
+    }
 })();

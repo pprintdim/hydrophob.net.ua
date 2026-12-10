@@ -45,6 +45,12 @@ class ControllerAccountLogin extends Controller {
 			$this->response->redirect($this->url->link('account/account', '', true));
 		}
 
+		// Окремої сторінки входу немає: GET (/vhid, index.php?route=account/login)
+		// одним 301 веде на головну з ?auth=login — JS відкриває попап входу з кодом на email.
+		if ($this->request->server['REQUEST_METHOD'] != 'POST') {
+			$this->response->redirect(str_replace('&amp;', '&', $this->url->link('common/home', 'auth=login')), 301);
+		}
+
 		$this->load->language('account/login');
 
 		$this->document->setTitle($this->language->get('heading_title'));

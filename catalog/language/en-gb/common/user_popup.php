@@ -28,3 +28,19 @@ $_['otp_sending'] = 'Sending…';
 $_['otp_resend_in'] = 'Resend in %s s';
 $_['otp_error_generic'] = 'Something went wrong. Please try again.';
 $_['otp_error_incomplete'] = 'Enter all 6 digits of the code.';
+
+// Попап входу/реєстрації (замість сторінок /vhid і реєстрації)
+$_['auth_tab_login'] = 'Sign in';
+$_['auth_tab_register'] = 'Register';
+$_['auth_title_login'] = 'Sign in';
+$_['auth_title_register'] = 'Create an account';
+$_['auth_login_lead'] = 'Enter your email and we will send a one-time sign-in code. No password needed.';
+$_['auth_register_lead'] = 'Fill in your details and we will email you a confirmation code to activate the account.';
+$_['auth_firstname'] = 'Name';
+$_['auth_telephone'] = 'Phone';
+$_['auth_email'] = 'Email';
+$_['auth_agree'] = 'I agree to the';
+$_['auth_privacy'] = 'privacy policy';
+$_['auth_get_code'] = 'Get code';
+$_['text_fab_telegram'] = 'Message us on Telegram';
+$_['auth_close'] = 'Close';

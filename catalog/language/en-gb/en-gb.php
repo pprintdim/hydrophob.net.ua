@@ -188,3 +188,6 @@ $_['datepicker']            = 'en-gb';
 //$_['datepicker']            = 'zh-cn';
 //$_['datepicker']            = 'zh-hk';
 //$_['datepicker']            = 'zh-tw';
+
+// «Купити в один клік» на картках товару (common/quick_order)
+$_['button_quick_card'] = 'Buy in 1 click';

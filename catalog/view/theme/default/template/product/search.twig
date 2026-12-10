@@ -133,11 +133,23 @@ if (typeof gtag === 'function') { gtag('event', 'view_item_list', {{ ga_list|jso
                                                 <path fill-rule="evenodd" clip-rule="evenodd" d="M9.56706 2.90039H6.90039V6.90039L2.90039 6.90039V9.56706H6.90039V13.5671H9.56706V9.56706H13.5671V6.90039L9.56706 6.90039V2.90039Z" fill="white"/>
                                             </svg>
                                         </button>
+                                        {# «Купити в 1 клік» — модалка common/quick_order (футер), товар передає кнопка #}
+                                        <button type="button" class="product__item-quick" data-hp-modal-open="quick-card" data-qo-card data-product-id="{{ product.product_id }}" data-name="{{ product.name }}" data-thumb="{{ product.thumb }}" data-price="{% if product.special %}{{ product.special }}{% else %}{{ product.price }}{% endif %}">{{ button_quick_card }}</button>
                                     </div>
                                 </div>
                             {% endfor %}
                             {% else %}
-                            <p class="cui-results catalog__empty">{% if search %}{{ text_no_results|default('Нічого не знайдено за запитом') }} &laquo;{{ search }}&raquo;. {{ text_try_other|default('Спробуйте інші слова або перегляньте каталог.') }}{% else %}{{ text_enter_query|default('Введіть запит у поле пошуку.') }}{% endif %}</p>
+                            {# порожній результат — як порожній кошик: заголовок, підказка, кнопка в каталог #}
+                            <div class="checkout__empty catalog__empty-state">
+                                <span class="checkout__empty-icon" aria-hidden="true">
+                                    <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/><path d="M8.5 11h5"/></svg>
+                                </span>
+                                <p class="checkout__empty-title">{% if search %}{{ text_no_results|default('Нічого не знайдено за запитом') }} &laquo;{{ search }}&raquo;{% else %}{{ text_enter_query|default('Введіть запит у поле пошуку') }}{% endif %}</p>
+                                <p class="checkout__empty-text">{{ text_try_other|default('Спробуйте інші слова або перегляньте каталог.') }}</p>
+                                <a href="{{ catalog_href|default('/katalog') }}" class="btn-2">{{ button_catalog|default('Перейти в каталог') }}
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                                </a>
+                            </div>
                             {% endif %}
                             </div>
                         </div>

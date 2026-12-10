@@ -176,7 +176,7 @@ window.hpGaCurrency = {{ ga4_currency|json_encode|raw }};
                                 <a href="{{ contact }}" title="{{ text_contact }}">{{ text_contact }}</a>
                             </li>
                             <li class="header__menu-mob">
-                                <a href="{{ account }}" title="{{ text_account }}">
+                                <a href="{{ account }}" title="{{ text_account }}"{% if not logged %} data-auth-open="login"{% endif %}>
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                                     {{ text_menu_account|default('Кабінет') }}
                                 </a>
@@ -204,7 +204,7 @@ window.hpGaCurrency = {{ ga4_currency|json_encode|raw }};
                     </nav>
                     <div class="header__block">
 						<div class="header__icons">
-							<a href="{{ account }}" class="header__account" title="{{ text_account }}" aria-label="{{ text_account }}">
+							<a href="{{ account }}" class="header__account" title="{{ text_account }}" aria-label="{{ text_account }}"{% if not logged %} data-auth-open="login"{% endif %}>
 								<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 									<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
 									<circle cx="12" cy="7" r="4"/>
@@ -238,3 +238,35 @@ window.hpGaCurrency = {{ ga4_currency|json_encode|raw }};
             </div>
         </div>
     </header>
+<script>
+/* Меню в бургер, щойно пункти не влазять в один рядок (будь-якою мовою).
+   Нижче 1000px бургер і так вмикає CSS; тут — проміжні ширини. Замір іде
+   без класу в тому самому кадрі, тож мерехтіння немає. */
+(function () {
+    var root = document.documentElement;
+    var ul = document.querySelector('.header__menu > ul');
+    if (!ul) return;
+    function fits() {
+        var items = [].filter.call(ul.children, function (li) { return getComputedStyle(li).display !== 'none'; });
+        if (!items.length) return true;
+        var top = items[0].getBoundingClientRect().top;
+        for (var i = 0; i < items.length; i++) {
+            if (Math.abs(items[i].getBoundingClientRect().top - top) > 2) return false;
+        }
+        return ul.scrollWidth <= ul.clientWidth + 1;
+    }
+    function check() {
+        if (window.innerWidth < 1000) { root.classList.remove('hdr-compact'); return; }
+        var was = root.classList.contains('hdr-compact');
+        root.classList.remove('hdr-compact');
+        var ok = fits();
+        root.classList.toggle('hdr-compact', !ok);
+        if (was && ok && window.hpMenu && document.querySelector('.header__menu.active')) window.hpMenu.close();
+    }
+    var t;
+    window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(check, 80); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(check);
+    window.addEventListener('load', check);
+    check();
+})();
+</script>

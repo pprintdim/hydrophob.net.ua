@@ -76,3 +76,7 @@ $_['error_curl']            = 'CURL: Ошибка кода(%s): %s';
 $_['datepicker']                    = 'ru';
 
 
+
+
+// «Купити в один клік» на картках товару (common/quick_order)
+$_['button_quick_card'] = 'Купить в 1 клик';

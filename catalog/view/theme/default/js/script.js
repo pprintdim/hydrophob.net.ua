@@ -35,8 +35,13 @@ document.addEventListener('DOMContentLoaded', function() {
     };
     sideOverlay.addEventListener('click', function () {
         if (busket) busket.classList.remove('active');
-        const menu = document.querySelector('.header__menu');
-        if (menu) menu.classList.remove('active');
+        // меню закриваємо через hpMenu — він оновлює aria-expanded/inert
+        if (window.hpMenu) {
+            window.hpMenu.close(false);
+        } else {
+            const menu = document.querySelector('.header__menu');
+            if (menu) menu.classList.remove('active');
+        }
         window.hpPanel.close();
     });
 
@@ -96,17 +101,70 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
+/* Мобільне меню: aria-expanded на бургері, схована панель — inert (Tab і
+   скрінрідер її не бачать), Escape закриває, фокус повертається на бургер.
+   На десктопі меню завжди видиме — inert там не ставимо. */
 const headerBurger = document.querySelector('.header__burger');
 const headerMenu = document.querySelector('.header__menu');
 const headerMenuClose = document.querySelector('.header__menu-close');
-headerBurger.addEventListener('click', () => {
-    headerMenu.classList.add('active');
-    if (window.hpPanel) window.hpPanel.open();
+const headerMenuMobile = window.matchMedia ? window.matchMedia('(max-width: 767px)') : null;
+
+function syncMenuInert() {
+    const hidden = headerMenuMobile && headerMenuMobile.matches && !headerMenu.classList.contains('active');
+
+    if (hidden) {
+        headerMenu.setAttribute('inert', '');
+        headerMenu.setAttribute('aria-hidden', 'true');
+    } else {
+        headerMenu.removeAttribute('inert');
+        headerMenu.removeAttribute('aria-hidden');
+    }
+}
+
+window.hpMenu = {
+    open: function () {
+        headerMenu.classList.add('active');
+        headerBurger.setAttribute('aria-expanded', 'true');
+        syncMenuInert();
+        if (window.hpPanel) window.hpPanel.open();
+
+        // фокус усередину панелі + Tab-цикл, щоб не гуляти по сторінці під нею
+        if (window.hpModalA11y) {
+            window.hpModalA11y.open(headerMenu, { opener: headerBurger, initialFocus: headerMenuClose });
+        } else {
+            setTimeout(function () { headerMenuClose.focus(); }, 60);
+        }
+    },
+    close: function (returnFocus) {
+        if (!headerMenu.classList.contains('active')) return;
+
+        headerMenu.classList.remove('active');
+        headerBurger.setAttribute('aria-expanded', 'false');
+        syncMenuInert();
+        if (window.hpPanel) window.hpPanel.close();
+
+        if (window.hpModalA11y) {
+            window.hpModalA11y.close(headerMenu, returnFocus !== false);
+        } else if (returnFocus !== false) {
+            headerBurger.focus();
+        }
+    }
+};
+
+headerBurger.addEventListener('click', function () { window.hpMenu.open(); });
+headerMenuClose.addEventListener('click', function () { window.hpMenu.close(true); });
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && headerMenu.classList.contains('active')) window.hpMenu.close(true);
 });
-headerMenuClose.addEventListener('click', () => {
-    headerMenu.classList.remove('active');
-    if (window.hpPanel) window.hpPanel.close();
-});
+
+syncMenuInert();
+if (headerMenuMobile) {
+    if (headerMenuMobile.addEventListener) {
+        headerMenuMobile.addEventListener('change', syncMenuInert);
+    } else if (headerMenuMobile.addListener) {
+        headerMenuMobile.addListener(syncMenuInert);
+    }
+}
 
 /* Стрілки слайдерів: показуємо лише при наведенні і лише коли контент
    ширший за видиму частину — інакше кнопки просто заважають. */
@@ -249,21 +307,30 @@ headerMenuClose.addEventListener('click', () => {
         update: function (key, quantity) {
             $.post('index.php?route=checkout/cart/edit', 'key=' + key + '&quantity=' + (typeof quantity !== 'undefined' ? quantity : 1), function () {
                 var route = new URLSearchParams(location.search).get('route');
+                var text = (window.hpCartText && hpCartText.updatedToast) || '';
+
                 if (route === 'checkout/cart' || route === 'checkout/checkout' || location.pathname === '/koshyk' || location.pathname === '/oformlennia') {
+                    // сторінка перезавантажиться — сповіщення покажемо вже на новій
+                    if (window.hpNotifyLater) hpNotifyLater(text, 'ok');
                     location.reload();
                 } else {
                     refreshDrawer(false);
                     document.dispatchEvent(new CustomEvent('hp-cart-changed'));
+                    if (window.hpNotify) hpNotify(text, 'ok');
                 }
             }, 'json');
         },
         remove: function (key) {
             $.post('index.php?route=checkout/cart/remove', 'key=' + key, function () {
                 var route = new URLSearchParams(location.search).get('route');
+                var text = (window.hpCartText && hpCartText.removedToast) || '';
+
                 if (route === 'checkout/cart' || route === 'checkout/checkout' || location.pathname === '/koshyk' || location.pathname === '/oformlennia') {
+                    if (window.hpNotifyLater) hpNotifyLater(text, 'ok');
                     location.reload();
                 } else {
                     refreshDrawer(false);
+                    if (window.hpNotify) hpNotify(text, 'ok');
                 }
             }, 'json');
         }
@@ -320,7 +387,10 @@ headerMenuClose.addEventListener('click', () => {
     var DEFAULT_LABEL = (window.hpCartText && window.hpCartText.addToCart) || 'Додати в кошик';
 
     function unmarkButton(btn) {
-        if (!btn || !btn.classList.contains('is-added')) return;
+        if (!btn) return;
+        // серверна позначка «в кошику» (data-in-cart з product.twig) теж знімається
+        btn.removeAttribute('data-in-cart');
+        if (!btn.classList.contains('is-added')) return;
         btn.classList.remove('is-added');
         swapBack(btn);
 
@@ -551,6 +621,28 @@ document.addEventListener('DOMContentLoaded', function () {
         return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
     }
 
+    // сповіщення, яке має зʼявитись уже після перезавантаження сторінки
+    window.hpNotifyLater = function (text, type) {
+        if (!text) return;
+        try { sessionStorage.setItem('hp-toast', JSON.stringify({ text: text, type: type || 'ok' })); } catch (e) { /* noop */ }
+    };
+
+    document.addEventListener('DOMContentLoaded', function () {
+        var saved = null;
+
+        try {
+            saved = sessionStorage.getItem('hp-toast');
+            sessionStorage.removeItem('hp-toast');
+        } catch (e) { return; }
+
+        if (!saved) return;
+
+        try {
+            var data = JSON.parse(saved);
+            setTimeout(function () { window.hpNotify(data.text, data.type); }, 250);
+        } catch (e) { /* noop */ }
+    });
+
     window.hpNotify = function (text, type) {
         if (!text) return;
 
@@ -606,6 +698,10 @@ document.addEventListener('DOMContentLoaded', function () {
     function fill(scope) {
         var C = customer();
         if (!C.email) return;
+
+        // Форми самого кабінету пропускаємо: там контакти якраз і редагують,
+        // а блокування робило поля readonly з олівцем на цю ж сторінку.
+        if (scope.closest && scope.closest('#account-account, #account-edit')) return;
 
         var fullname = fullName();
 
@@ -891,51 +987,174 @@ document.addEventListener('DOMContentLoaded', function () {
 })();
 
 
-/* ===== Липка панель купівлі на телефоні =====
+/* ===== Липка панель купівлі =====
    Коли справжня кнопка «в кошик» іде за межі екрана (опис, характеристики,
-   відгуки), знизу зʼявляється вузька панель із назвою, ціною і тією ж дією.
-   Клік по ній просто натискає оригінальну кнопку, тож уся логіка лишається одна. */
+   відгуки), зʼявляється панель із фото, назвою, ціною і тією ж дією: на
+   комп'ютері — зверху під шапкою, на телефоні — знизу. Клік просто натискає
+   оригінальну кнопку, тож уся логіка лишається одна.
+   Селектори — списками кандидатів по черзі: розмітка карток товару на сайтах
+   групи різна, а поведінка однакова. */
 (function () {
-    var cfg = { button: "#button-cart", title: ".product__name", price: ".product__price" };
-    var btn = document.querySelector(cfg.button);
+    var SEL = {
+        button: ['#button-cart', '.pd__add', '.product__add', '[data-add-to-cart]'],
+        title:  ['.product__name', '.pd__title', '.hp-product__title', '.product__page-title', 'h1'],
+        price:  ['#dynamic-price', '.hp-product__price .price-new', '.pd__price', '.product__price', '.hp-product__price'],
+        old:    ['.product__price-old', '.price-old', '.pd__price-old'],
+        image:  ['.hp-gallery__img', '.pd__main img', '.product__slider img', '.product__gallery img', '.product__image img'],
+        header: ['.hp-header', '.header', 'header']
+    };
+
+    // по черзі, а не одним querySelector зі комами: там виграє перший у DOM,
+    // а нам потрібен перший зі списку (ціна зі знижкою раніше за звичайну)
+    function pick(list) {
+        for (var i = 0; i < list.length; i++) {
+            var el = document.querySelector(list[i]);
+            if (el) return el;
+        }
+        return null;
+    }
+
+    var btn = pick(SEL.button);
     if (!btn || !window.matchMedia) return;
 
-    var mobile = window.matchMedia('(max-width: 767px)');
-    var title = document.querySelector(cfg.title);
-    var price = document.querySelector(cfg.price);
+    var desktop = window.matchMedia('(min-width: 768px)');
+    var title = pick(SEL.title);
+    var price = pick(SEL.price);
+    var oldPrice = pick(SEL.old);
+    var photo = pick(SEL.image);
+    var header = pick(SEL.header);
     var bar = null;
+    var waiting = false;
 
     function build() {
         if (bar) return bar;
+
         bar = document.createElement('div');
         bar.className = 'hp-buybar';
-        bar.innerHTML = '<div class="hp-buybar__info">'
+
+        var src = photo ? (photo.currentSrc || photo.getAttribute('src') || '') : '';
+
+        bar.innerHTML = '<div class="hp-buybar__inner">'
+            + (src ? '<img class="hp-buybar__img" src="' + src + '" alt="" width="48" height="48">' : '')
+            + '<div class="hp-buybar__info">'
             + '<span class="hp-buybar__title"></span>'
-            + '<span class="hp-buybar__price"></span>'
-            + '</div><button type="button" class="hp-buybar__btn"></button>';
+            + '<span class="hp-buybar__pricebox hp-buybar__pricebox--mobile"></span>'
+            + '</div>'
+            + '<div class="hp-buybar__pricebox hp-buybar__pricebox--desktop">'
+            + '<span class="hp-buybar__price"></span><span class="hp-buybar__old"></span>'
+            + '</div>'
+            + '<button type="button" class="hp-buybar__btn"></button>'
+            + '</div>';
+
         bar.querySelector('.hp-buybar__title').textContent = title ? title.textContent.trim() : '';
         document.body.appendChild(bar);
+
+        skin();
+        movePrice();
+        desktop.addEventListener('change', movePrice);
 
         bar.querySelector('.hp-buybar__btn').addEventListener('click', function () {
             btn.click();
         });
+
         return bar;
+    }
+
+    /* Кнопка панелі має виглядати як справжня кнопка «в кошик» цього сайту:
+       теми групи різні (лаймова квадратна, жовта, блакитна округла), тому
+       замість трьох наборів кольорів просто знімаємо вигляд з оригіналу. */
+    function skin() {
+        if (!bar || !window.getComputedStyle) return;
+
+        var from = window.getComputedStyle(btn);
+        var to = bar.querySelector('.hp-buybar__btn').style;
+
+        to.background = from.backgroundImage !== 'none' ? from.backgroundImage : from.backgroundColor;
+        to.color = from.color;
+        to.borderRadius = from.borderRadius;
+        to.fontFamily = from.fontFamily;
+        to.fontWeight = from.fontWeight;
+        to.letterSpacing = from.letterSpacing;
+        to.textTransform = from.textTransform;
+
+        if (from.borderStyle !== 'none' && parseFloat(from.borderTopWidth) > 0) {
+            to.border = from.borderTopWidth + ' ' + from.borderTopStyle + ' ' + from.borderTopColor;
+        }
+    }
+
+    // ціна живе в одному місці: на телефоні під назвою, на ПК окремою колонкою
+    function movePrice() {
+        if (!bar) return;
+
+        var to = bar.querySelector(desktop.matches ? '.hp-buybar__pricebox--desktop' : '.hp-buybar__pricebox--mobile');
+        var from = bar.querySelector(desktop.matches ? '.hp-buybar__pricebox--mobile' : '.hp-buybar__pricebox--desktop');
+
+        [].slice.call(from.children).forEach(function (el) { to.appendChild(el); });
+    }
+
+    /* Шапка на сайтах поводиться по-різному (fixed / sticky / стає fixed при
+       скролі), тому її нижній край міряємо щоразу, а не беремо з CSS. */
+    /* ПК: плашка знизу. Телефон: зверху, одразу під шапкою. */
+    function place() {
+        if (!bar) return;
+
+        if (desktop.matches) {
+            document.documentElement.style.setProperty('--hp-buybar-top', '0px');
+            return;
+        }
+
+        var top = 0;
+
+        if (header) {
+            var pos = getComputedStyle(header).position;
+
+            if (pos === 'fixed' || pos === 'sticky') {
+                var box = header.getBoundingClientRect();
+                if (box.top <= 1) top = Math.max(0, Math.round(box.bottom));
+            }
+        }
+
+        document.documentElement.style.setProperty('--hp-buybar-top', top + 'px');
     }
 
     function sync() {
         if (!bar) return;
+
         if (price) bar.querySelector('.hp-buybar__price').textContent = price.textContent.trim();
-        var label = btn.textContent.trim();
-        bar.querySelector('.hp-buybar__btn').textContent = label;
-        bar.classList.toggle('is-added', btn.classList.contains('is-added') || btn.hasAttribute('data-in-cart'));
-        bar.querySelector('.hp-buybar__btn').disabled = btn.disabled;
+
+        var old = bar.querySelector('.hp-buybar__old');
+        old.textContent = oldPrice ? oldPrice.textContent.trim() : '';
+        old.style.display = old.textContent ? '' : 'none';
+
+        var action = bar.querySelector('.hp-buybar__btn');
+        action.textContent = btn.textContent.trim();
+        action.disabled = btn.disabled;
+
+        bar.classList.toggle('is-added', inCart());
+
+        // товар додали в кошик — плашка ховається; прибрали з кошика — повертається
+        var visible = wanted && !inCart();
+        if (bar.classList.contains('is-visible') !== visible) {
+            bar.classList.toggle('is-visible', visible);
+            document.body.classList.toggle('has-buybar', visible);
+        }
     }
 
+    // товар уже в кошику — плашка «купити» більше не потрібна
+    function inCart() {
+        return btn.hasAttribute('data-in-cart') || btn.classList.contains('is-added');
+    }
+
+    var wanted = false;
+
     function show(on) {
-        if (!mobile.matches) { if (bar) bar.classList.remove('is-visible'); return; }
+        wanted = on;
         build();
         sync();
-        bar.classList.toggle('is-visible', on);
+        place();
+        var visible = on && !inCart();
+        bar.classList.toggle('is-visible', visible);
+        document.body.classList.toggle('has-buybar', visible);
     }
 
     if ('IntersectionObserver' in window) {
@@ -946,8 +1165,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // текст кнопки міняється після додавання — панель має це повторити
     new MutationObserver(sync).observe(btn, { childList: true, subtree: true, attributes: true });
-    mobile.addEventListener('change', function () { show(false); });
+
+    // ціна перераховується при виборі опцій
+    if (price) new MutationObserver(sync).observe(price, { childList: true, subtree: true, characterData: true });
+
+    function later() {
+        if (waiting) return;
+        waiting = true;
+        requestAnimationFrame(function () { waiting = false; place(); });
+    }
+
+    window.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', later);
 })();
+
 
 
 /* ===== Кнопка «нагору» =====
@@ -1038,3 +1269,173 @@ document.addEventListener('DOMContentLoaded', function () {
         if (text && text !== seen) { seen = text; window.hpAnnounce(text); }
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
 })();
+
+/* Skip-link веде на <main>; id ставимо тут, бо <main> у кожного шаблону свій */
+document.addEventListener('DOMContentLoaded', function () {
+    var main = document.querySelector('main');
+    if (main && !main.id) main.id = 'main';
+    if (main && !main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+});
+
+/* Плаваюча кнопка дзвінка: показуємо після 40% прокрутки сторінки */
+(function () {
+    var fabs = document.querySelectorAll('[data-call-fab]');
+    if (!fabs.length) return;
+    var tick = function () {
+        var max = document.documentElement.scrollHeight - window.innerHeight;
+        var on = max > 0 && window.scrollY / max >= 0.4;
+        fabs.forEach(function (fab) { fab.classList.toggle('is-visible', on); });
+    };
+    window.addEventListener('scroll', tick, { passive: true });
+    window.addEventListener('resize', tick);
+    tick();
+})();
+
+
+/* Крапки замість стрілок на малих екранах.
+
+   У стрічках товарів («Хіти продажу», «Ви дивились», «Схожі», тизер відгуків)
+   стрілки на телефоні займають місце й перекривають картки. Замість них під
+   стрічкою малюємо прямокутні крапки — такі самі, як у героя.
+
+   Крапок показуємо не більше шести: у стрічці буває два десятки товарів, і
+   суцільний ряд перетворюється на смужку. Вікно їде за активною позицією.
+   Самі крапки будуємо скриптом, бо стрічка — це scroll-snap, а не Swiper. */
+(function () {
+    var MAX_DOTS = 8;
+    var mq = window.matchMedia('(max-width: 767px)');
+
+    function slides(slider) {
+        return [].slice.call(slider.children).filter(function (el) {
+            return el.offsetWidth > 20;
+        });
+    }
+
+    function pitch(list) {
+        if (list.length < 2) return 0;
+
+        var step = Math.round(list[1].getBoundingClientRect().left - list[0].getBoundingClientRect().left);
+
+        return step > 20 ? step : Math.round(list[0].getBoundingClientRect().width);
+    }
+
+    function build(wrap) {
+        var slider = wrap.querySelector('.hm-slider');
+
+        if (!slider) return;
+
+        var list = slides(slider);
+        var dots = wrap.querySelector('.hm-dots');
+
+        if (!mq.matches || list.length < 2) {
+            if (dots) dots.remove();
+
+            return;
+        }
+
+        if (!dots) {
+            dots = document.createElement('div');
+            dots.className = 'hm-dots';
+            dots.setAttribute('role', 'tablist');
+            wrap.appendChild(dots);
+        }
+
+        if (dots.children.length !== list.length) {
+            dots.innerHTML = '';
+
+            list.forEach(function (slide, i) {
+                var dot = document.createElement('button');
+
+                dot.type = 'button';
+                dot.className = 'hm-dot';
+                dot.setAttribute('aria-label', String(i + 1));
+                dot.addEventListener('click', function () {
+                    var step = pitch(list);
+
+                    slider.scrollTo({ left: step * i, behavior: 'smooth' });
+                });
+                dots.appendChild(dot);
+            });
+        }
+
+        sync(wrap, slider, list, dots);
+    }
+
+    function sync(wrap, slider, list, dots) {
+        var step = pitch(list);
+        var index = step ? Math.round(slider.scrollLeft / step) : 0;
+
+        index = Math.max(0, Math.min(list.length - 1, index));
+
+        var total = dots.children.length;
+        var start = total <= MAX_DOTS
+            ? 0
+            : Math.min(Math.max(0, index - Math.floor(MAX_DOTS / 2)), total - MAX_DOTS);
+
+        [].slice.call(dots.children).forEach(function (dot, i) {
+            dot.classList.toggle('is-active', i === index);
+            dot.hidden = i < start || i >= start + MAX_DOTS;
+        });
+    }
+
+    function bind(wrap) {
+        var slider = wrap.querySelector('.hm-slider');
+
+        if (!slider || slider.dataset.hmDotsBound) return;
+
+        slider.dataset.hmDotsBound = '1';
+
+        var waiting = false;
+
+        slider.addEventListener('scroll', function () {
+            if (waiting) return;
+
+            waiting = true;
+            window.requestAnimationFrame(function () {
+                waiting = false;
+
+                var dots = wrap.querySelector('.hm-dots');
+
+                if (dots) sync(wrap, slider, slides(slider), dots);
+            });
+        }, { passive: true });
+    }
+
+    function refresh() {
+        document.querySelectorAll('.hm-slider-wrap').forEach(function (wrap) {
+            bind(wrap);
+            build(wrap);
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', refresh);
+    window.addEventListener('load', refresh);
+    window.addEventListener('resize', refresh);
+
+    if (mq.addEventListener) mq.addEventListener('change', refresh);
+})();
+
+/* Крапки для слайдерів на Swiper (переглянуті, «з цим товаром купують»,
+   рекомендації кошика). Стрілки на телефоні ховаємо стилями, а тут віддаємо
+   готовий конфіг пагінації: прямокутні смужки, не більше восьми за раз —
+   решта згортається у дрібніші, це штатний dynamicBullets. */
+window.hpDots = function (sliderEl) {
+    if (!sliderEl || !sliderEl.parentNode) return false;
+
+    var dots = sliderEl.parentNode.querySelector('.hm-swiper-dots');
+
+    if (!dots) {
+        dots = document.createElement('div');
+        dots.className = 'hm-swiper-dots';
+        sliderEl.parentNode.appendChild(dots);
+    }
+
+    // dynamicBullets не вмикаємо: Swiper тоді сам задає контейнеру ширину і
+    // translateX під абсолютне позиціонування, а в нас пагінація стоїть у
+    // потоці — через це блок крапок вилітав за лівий край екрана.
+    // Кількість обмежуємо стилями (.hm-swiper-dots, максимум вісім).
+    return {
+        el: dots,
+        clickable: true
+    };
+};

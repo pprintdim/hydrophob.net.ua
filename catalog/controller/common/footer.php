@@ -40,6 +40,21 @@ $data['store_phone'] = $this->config->get('config_telephone');
 			$data[$otp_key] = $this->language->get($otp_key);
 		}
 
+		// «Купити в один клік» з карток товару — одна модалка на весь сайт
+		$data['quick_order'] = $this->load->controller('common/quick_order');
+
+		// Telegram магазину (той самий канал, що в підвалі) — для плаваючої кнопки поруч із дзвінком
+		$data['telegram'] = (string)$this->config->get('config_telegram') ?: 'https://t.me/Hydrophob1';
+
+		// Попап входу/реєстрації: відкривається з ?auth=login|register і з [data-auth-open]
+		foreach (array('auth_tab_login', 'auth_tab_register', 'auth_title_login', 'auth_title_register', 'auth_login_lead', 'auth_register_lead',
+			'auth_firstname', 'auth_telephone', 'auth_email', 'auth_agree', 'auth_privacy', 'auth_get_code', 'auth_close', 'text_fab_telegram') as $auth_key) {
+			$data[$auth_key] = $this->language->get($auth_key);
+		}
+
+		$data['auth_logged'] = $this->customer->isLogged();
+		$data['auth_privacy_href'] = $this->config->get('config_account_id') ? $this->url->link('information/information', 'information_id=' . (int)$this->config->get('config_account_id')) : '';
+
 		// Whos Online
 		if ($this->config->get('config_customer_online')) {
 			$this->load->model('tool/online');
@@ -96,6 +111,19 @@ $data['store_phone'] = $this->config->get('config_telephone');
 		$data['map_lng'] = isset($geocode[1]) && is_numeric($geocode[1]) ? $geocode[1] : '';
 		$data['map_title'] = $this->config->get('config_name');
 
+		// графік роботи: config_open (Налаштування -> Магазин); порожній —
+		// шаблон бере мовний brs_open_time, той самий, що на сторінці контактів
+		$open_hours = trim(strip_tags(html_entity_decode((string)$this->config->get('config_open'), ENT_QUOTES, 'UTF-8')));
+		$data['open_hours'] = $open_hours !== '' ? nl2br(htmlspecialchars($open_hours, ENT_QUOTES, 'UTF-8')) : '';
+		$data['text_open_hours'] = $this->language->get('text_open_hours');
+
+		// соцмережі показуємо лише з реальними адресами (config_instagram /
+		// config_facebook у налаштуваннях); порожні пункти ховаємо, «#» не лишаємо
+		$data['social_instagram'] = trim((string)$this->config->get('config_instagram'));
+		$data['social_facebook'] = trim((string)$this->config->get('config_facebook'));
+		// YouTube-канал бренду: config_social_youtube — перевизначення, інакше офіційний канал
+		$data['social_youtube'] = trim((string)$this->config->get('config_social_youtube')) ?: 'https://www.youtube.com/@hydrophobua';
+
 		$data['text_in_cart'] = $this->language->get('text_in_cart');
 
 		// модалка відгуку — спільна для сторінки товару й сторінки відгуків
@@ -111,6 +139,8 @@ $data['store_phone'] = $this->config->get('config_telephone');
 		$data['button_cart'] = $this->language->get('button_cart');
 
 		$data['text_added_toast'] = $this->language->get('text_added_toast');
+		$data['text_removed_toast'] = $this->language->get('text_removed_toast');
+		$data['text_updated_toast'] = $this->language->get('text_updated_toast');
 		$data['text_wish_added'] = $this->language->get('text_wish_added');
 		$data['text_wish_removed'] = $this->language->get('text_wish_removed');
 
@@ -140,6 +170,19 @@ $data['store_phone'] = $this->config->get('config_telephone');
 				'edit_hint' => $this->language->get('text_edit_in_account')
 			);
 		}
+
+		// ?v= для скриптів футера (script.js, otp.js…): без нього браузер після
+		// деплою тримав стару версію з кешу. Та сама формула, що в header.php;
+		// футер рендериться раніше за шапку, тож рахуємо тут, а не через клас шапки.
+		$asset_time = 0;
+
+		foreach (array('stylesheet/*.css', 'js/*.js') as $mask) {
+			foreach ((array)glob(DIR_TEMPLATE . 'default/' . $mask) as $file) {
+				$asset_time = max($asset_time, (int)@filemtime($file));
+			}
+		}
+
+		$data['asset_version'] = $asset_time ?: date('Ymd');
 
 		return $this->load->view('common/footer', $data);
 	}

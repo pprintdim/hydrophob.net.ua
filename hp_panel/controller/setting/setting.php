@@ -10,7 +10,28 @@ class ControllerSettingSetting extends Controller {
 		$this->load->model('setting/setting');
 
 		if (($this->request->server['REQUEST_METHOD'] == 'POST') && $this->validate()) {
-			$this->model_setting_setting->editSetting('config', $this->request->post);
+			// Стокова editSetting() видаляє ВСІ рядки `config` і пише лише те, що прийшло з форми,
+			// тож ключі без поля у формі (config_url/config_ssl, аналітика, соцмережі тощо)
+			// зникали б при кожному збереженні. Переносимо їх із поточних налаштувань.
+			// Виняток — чекбокси форми (setting.twig): знятий чекбокс у POST відсутній, і це має означати «порожньо».
+			$post = $this->request->post;
+
+			$form_checkboxes = array(
+				'config_location',
+				'config_customer_group_display',
+				'config_processing_status',
+				'config_complete_status',
+				'config_captcha_page',
+				'config_mail_alert'
+			);
+
+			foreach ($this->model_setting_setting->getSetting('config') as $key => $value) {
+				if (!array_key_exists($key, $post) && !in_array($key, $form_checkboxes)) {
+					$post[$key] = $value;
+				}
+			}
+
+			$this->model_setting_setting->editSetting('config', $post);
 
 //			if ($this->config->get('config_currency_auto')) {
 //				$this->load->model('localisation/currency');

@@ -1,0 +1,65 @@
+{# «Купити в один клік» з картки товару (каталог, пошук, стрічки): та сама модалка,
+   що й на сторінці товару, але товар підставляє кнопка-відкривач ([data-qo-card]).
+   Імʼя + телефон → common/quick_order/order → лист менеджеру, без oc_order. #}
+<div class="cdm qo" data-hp-modal="quick-card" id="quick-order-card" hidden>
+    <div class="cdm__overlay" data-hp-modal-close></div>
+    <div class="cdm__dialog" role="dialog" aria-modal="true" aria-labelledby="qoc-title">
+        <button type="button" class="cdm__close" data-hp-modal-close aria-label="{{ text_close }}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+
+        <p class="cdm__title" id="qoc-title">{{ heading_title }}</p>
+        <p class="qsm__lead">{{ text_sub }}</p>
+
+        <div class="qo__product">
+            <img class="qo__product-img" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" width="72" height="72" data-qoc-img>
+            <div class="qo__product-info">
+                <p class="qo__product-name" data-qoc-name></p>
+                <p class="qo__product-price" data-qoc-price></p>
+            </div>
+        </div>
+
+        <form class="qsm__form" data-hp-form="quick-card" data-action="{{ action }}" data-event="generate_lead">
+            <input type="text" name="company_website" class="qsm__trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <input type="hidden" name="product_id" value="" data-qoc-product>
+            <input type="hidden" name="quantity" value="1">
+
+            <div class="account__field">
+                <label for="qoc-name">{{ entry_name }}</label>
+                <input type="text" id="qoc-name" name="firstname" placeholder="{{ entry_name }}" autocomplete="name" required>
+                <em class="account__field-error" data-hp-error-for="firstname" hidden></em>
+            </div>
+            <div class="account__field">
+                <label for="qoc-phone">{{ entry_phone }}</label>
+                <input type="tel" id="qoc-phone" name="telephone" autocomplete="tel" required data-phone-input>
+                <em class="account__field-error" data-hp-error-for="telephone" hidden></em>
+            </div>
+
+            <p class="checkout__error" data-hp-error hidden></p>
+
+            <button type="submit" class="btn-2 qsm__submit">{{ button_send }}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </button>
+        </form>
+    </div>
+</div>
+<script>
+/* кнопка на картці передає товар у модалку раніше, ніж її відкриє спільний рушій (capture) */
+(function () {
+    var modal = document.getElementById('quick-order-card');
+    if (!modal) return;
+
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-qo-card]');
+        if (!btn) return;
+
+        modal.querySelector('[data-qoc-product]').value = btn.getAttribute('data-product-id') || '';
+        modal.querySelector('[data-qoc-name]').textContent = btn.getAttribute('data-name') || '';
+        modal.querySelector('[data-qoc-price]').textContent = btn.getAttribute('data-price') || '';
+
+        var img = modal.querySelector('[data-qoc-img]');
+        img.src = btn.getAttribute('data-thumb') || img.src;
+        img.alt = btn.getAttribute('data-name') || '';
+    }, true);
+})();
+</script>

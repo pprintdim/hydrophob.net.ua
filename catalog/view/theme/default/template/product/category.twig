@@ -164,6 +164,15 @@ if (typeof gtag === 'function') { gtag('event', 'view_item_list', {{ ga_list|jso
                         {% endif %}
 
                         <div class="catalog__main">
+                           {% if gallery_module %}
+                           {# перемикач «Товари / Галерея»: галерея — та сама, що на окремій сторінці #}
+                           <div class="hp-viewtabs" data-view-tabs>
+                               <button type="button" class="hp-viewtabs__item is-active" data-view-tab="products">{{ text_tab_products|default('Товари') }}</button>
+                               <button type="button" class="hp-viewtabs__item" data-view-tab="gallery">{{ text_tab_gallery|default('Галерея') }}</button>
+                           </div>
+                           {% endif %}
+
+                           <div data-view-pane="products">
                            {% if products %}
                            <div class="catalog__content" id="product-list">
                            {% for product in products %}
@@ -211,12 +220,14 @@ if (typeof gtag === 'function') { gtag('event', 'view_item_list', {{ ga_list|jso
                                                 <path fill-rule="evenodd" clip-rule="evenodd" d="M9.56706 2.90039H6.90039V6.90039L2.90039 6.90039V9.56706H6.90039V13.5671H9.56706V9.56706H13.5671V6.90039L9.56706 6.90039V2.90039Z" fill="white"/>
                                             </svg>
                                         </button>
+                                        {# «Купити в 1 клік» — модалка common/quick_order (футер), товар передає кнопка #}
+                                        <button type="button" class="product__item-quick" data-hp-modal-open="quick-card" data-qo-card data-product-id="{{ product.product_id }}" data-name="{{ product.name }}" data-thumb="{{ product.thumb }}" data-price="{% if product.special %}{{ product.special }}{% else %}{{ product.price }}{% endif %}">{{ button_quick_card }}</button>
                                     </div>
                                 </div>
                             {% if loop.index % 8 == 0 and banners[loop.index // 8 - 1] is defined %}
                             {% set b = banners[loop.index // 8 - 1] %}
                             <a class="catalog__banner" href="{{ b.href }}">
-                                <div class="catalog__banner-media"><img src="{{ b.img }}" alt="" loading="lazy"></div>
+                                <div class="catalog__banner-media"><img src="{{ b.img }}" alt="{{ b.title }}" loading="lazy"></div>
                                 <div class="catalog__banner-body">
                                     <p class="catalog__banner-title">{{ b.title }}</p>
                                     <p class="catalog__banner-text">{{ b.text }}</p>
@@ -236,6 +247,11 @@ if (typeof gtag === 'function') { gtag('event', 'view_item_list', {{ ga_list|jso
                             </div>
                             {% endif %}
                         </div>
+                        </div>
+
+                        {% if gallery_module %}
+                        <div data-view-pane="gallery" hidden>{{ gallery_module }}</div>
+                        {% endif %}
                     </div>
                     {% if products and pagination %}
                     <div id="json-pagination">
@@ -340,4 +356,27 @@ window.hpCatalogText = {
 };
 </script>
 <script src="catalog/view/theme/default/js/catalog-ui.js?v={{ asset_version }}" type="text/javascript"></script>
+
+<script>
+/* Перемикач «Товари / Галерея» в каталозі */
+(function () {
+    var tabs = document.querySelector('[data-view-tabs]');
+    if (!tabs) return;
+
+    tabs.addEventListener('click', function (event) {
+        var button = event.target.closest('[data-view-tab]');
+        if (!button) return;
+
+        var key = button.getAttribute('data-view-tab');
+
+        document.querySelectorAll('[data-view-pane]').forEach(function (pane) {
+            pane.hidden = pane.getAttribute('data-view-pane') !== key;
+        });
+
+        tabs.querySelectorAll('[data-view-tab]').forEach(function (item) {
+            item.classList.toggle('is-active', item === button);
+        });
+    });
+})();
+</script>
 {{ footer }}

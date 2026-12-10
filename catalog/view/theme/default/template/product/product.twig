@@ -73,14 +73,14 @@
 									<div class="swiper-wrapper">
 									{% if thumb %}
 										<div class="swiper-slide">
-											{# той самий файл, що й перший великий слайд — без lazy, повторно не вантажиться #}
-											<img src="{{ thumb }}" alt="{{ text_photo_alt|default('%s — фото %d')|format(heading_title, 1) }}" width="{{ image_thumb_width|default(450) }}" height="{{ image_thumb_height|default(450) }}" decoding="async">
+											{# квадрат 148×148 (cover), як і решта мініатюр; без lazy — перша видима одразу #}
+											<img src="{{ thumb_nav|default(thumb) }}" alt="{{ text_photo_alt|default('%s — фото %d')|format(heading_title, 1) }}" width="74" height="74" decoding="async">
 										</div>
 									{% endif %}
 									{% if images %}
 										{% for image in images %}
 										<div class="swiper-slide">
-											<img src="{{ image.thumb }}" alt="{{ text_photo_alt|default('%s — фото %d')|format(heading_title, loop.index + (thumb ? 1 : 0)) }}" width="{{ image_additional_width|default(120) }}" height="{{ image_additional_height|default(120) }}"{% if thumb or loop.index > 1 %} loading="lazy"{% endif %} decoding="async">
+											<img src="{{ image.nav|default(image.thumb) }}" alt="{{ text_photo_alt|default('%s — фото %d')|format(heading_title, loop.index + (thumb ? 1 : 0)) }}" width="74" height="74"{% if thumb or loop.index > 1 %} loading="lazy"{% endif %} decoding="async">
 										</div>
 										{% endfor %}
 									{% endif %}
@@ -157,13 +157,13 @@
                             </div>
 
                             <div class="product__actions">
-                                <button id="button-cart" class="product__add btn-2" type="button" onclick="addToCart();"{% if not in_stock %} disabled{% endif %}>
+                                <button id="button-cart" class="product__add btn-2" type="button" onclick="addToCart();"{% if not in_stock %} disabled{% endif %}{% if in_cart %} data-in-cart="1"{% endif %}>
                                     {{ button_cart }}
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
                                         <path fill-rule="evenodd" clip-rule="evenodd" d="M9.33268 2.66699H6.66602V6.66699L2.66602 6.66699V9.33366H6.66602V13.3337H9.33268V9.33366H13.3327V6.66699L9.33268 6.66699V2.66699Z" fill="white"/>
                                     </svg>
                                 </button>
-                                <button class="product__quick" type="button" data-hp-modal-open="quick" data-in-cart-hint="{{ text_quick_in_cart }}"{% if not in_stock %} disabled{% endif %}>
+                                <button class="product__quick{% if in_cart %} is-in-cart{% endif %}" type="button" data-hp-modal-open="quick" data-in-cart-hint="{{ text_quick_in_cart }}"{% if not in_stock or in_cart %} disabled{% endif %}{% if in_cart %} aria-disabled="true" title="{{ text_quick_in_cart }}"{% endif %}>
                                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H11l-1 8.5 8.5-11.5H12z"/></svg>
                                     {{ button_quick }}
                                 </button>
@@ -526,7 +526,7 @@ function addToCart() {
 
         <form class="qsm__form" data-hp-form="quick"
               data-action="{{ quick_action }}"
-              data-event="purchase">
+              data-event="generate_lead">
             <input type="text" name="company_website" class="qsm__trap" tabindex="-1" autocomplete="off" aria-hidden="true">
             <input type="hidden" name="product_id" value="{{ product_id }}">
             {# кількість і опції беремо з форми товару в момент відкриття #}
@@ -540,17 +540,8 @@ function addToCart() {
             </div>
             <div class="account__field">
                 <label for="qo-phone">{{ entry_quick_phone }}</label>
-                <input type="tel" id="qo-phone" name="telephone" placeholder="50 123 4567" autocomplete="tel" required>
+                <input type="tel" id="qo-phone" name="telephone" placeholder="50 123 4567" autocomplete="tel" required data-phone-input>
                 <em class="account__field-error" data-hp-error-for="telephone" hidden></em>
-            </div>
-            <div class="account__field">
-                <label for="qo-email">{{ entry_quick_email }}</label>
-                <input type="email" id="qo-email" name="email" placeholder="you@example.com" autocomplete="email">
-                <em class="account__field-error" data-hp-error-for="email" hidden></em>
-            </div>
-            <div class="account__field">
-                <label for="qo-comment">{{ entry_quick_comment }}</label>
-                <textarea id="qo-comment" name="comment" rows="2" placeholder="{{ text_quick_note }}"></textarea>
             </div>
 
             <p class="checkout__error" data-hp-error hidden></p>

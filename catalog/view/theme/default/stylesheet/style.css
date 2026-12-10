@@ -32,7 +32,7 @@ input{
 /* плейсхолдери скрізь відрізняються від введеного тексту: сірі й не жирні */
 input::placeholder,
 textarea::placeholder{
-    color: #9a9a9a;
+    color: #767676; /* контраст ≥4.5:1 на білому */
     font-family: 'Montserrat', sans-serif;
     font-weight: 400;
     opacity: 1;
@@ -413,6 +413,15 @@ main.main.main-hidden{
 }
 .footer__descr + .footer__descr{
     margin-top: 22px;
+}
+/* графік роботи у футері: обмежуємо ширину, щоб довгий рядок не розтягував
+   лівий блок (він flex-shrink: 0) і не виштовхував колонки меню на новий ряд */
+.footer__hours{
+    max-width: 300px;
+    line-height: 1.5;
+}
+.footer__hours-label{
+    font-weight: 700;
 }
 a.footer__descr:not(:hover){
     text-decoration: underline;
@@ -1085,7 +1094,7 @@ html{
     color: #161616;
 }
 .su-input::placeholder{
-    color: #8a8a8a;
+    color: #767676;
 }
 .su-submit{
     position: absolute;
@@ -1695,7 +1704,7 @@ html{
     to{ opacity: 1; transform: none; }
 }
 
-/* поля: м'який зелений фокус */
+/* поля: м'який зелений фокус — це фірмовий акцент теми */
 input:focus, select:focus, textarea:focus{
     border-color: #A7C70E;
     box-shadow: 0 0 0 3px rgba(167,199,14,.15);
@@ -1913,7 +1922,7 @@ html, body{
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: .08em;
-    color: #9a9a9a;
+    color: #767676;
     margin-bottom: 10px;
 }
 .smart-search__list{
@@ -1978,7 +1987,7 @@ html, body{
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: .05em;
-    color: #9a9a9a;
+    color: #767676;
 }
 .ss-prod__name{
     font-size: 14px;
@@ -1993,7 +2002,7 @@ html, body{
     font-weight: 700;
 }
 .ss-price-old{
-    color: #9a9a9a;
+    color: #767676;
     font-weight: 500;
     text-decoration: line-through;
     margin-left: 4px;
@@ -2005,7 +2014,7 @@ html, body{
     padding: 22px 0;
     text-align: center;
     font-size: 14px;
-    color: #8a8a8a;
+    color: #767676;
 }
 .smart-search__all{
     display: block;
@@ -2083,14 +2092,9 @@ body.search-overlay-open::after{
     background: rgba(12, 12, 12, .55);
     animation: hpDimIn .25s ease both;
 }
-body.search-overlay-open .header::after{
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 50;
-    background: rgba(12, 12, 12, .55);
-    animation: hpDimIn .25s ease both;
-}
+/* Раніше затемнення лягало і на саму шапку — логотип, кошик і бургер
+   ховались саме тоді, коли людина шукає. Тепер шапка лишається чистою,
+   тінь іде тільки на сторінку під нею (правило вище, .side-overlay). */
 body.search-overlay-open .header .header__search.active{
     z-index: 60; /* поле пошуку — єдине, що лишається над тінню */
 }
@@ -2116,34 +2120,168 @@ body.search-overlay-open .header .header__search.active{
     cursor: pointer;
 }
 
-/* панель кошика вужча (430px) — картка товару під неї: менше фото, компактний текст */
+/* Панель кошика вужча (430px), тому картка товару в ній — сітка «фото + текст»:
+   фото окремою колонкою на всю висоту картки, текст одним лівим краєм, а
+   кількість і сума завжди в одному рядку. Раніше це був flex з align-items:end,
+   через що на вузьких екранах блоки розсипались по центру. */
 .busket__item{
-    gap: 12px;
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+    padding: 14px 40px 14px 14px;
 }
 .busket__item-image{
-    width: 104px;
-    height: 116px;
+    width: 88px;
+    height: 100px;
+    justify-content: center;
+    background: #F5F6F3;
+    border: 1px solid #ECEDE8;
+}
+.busket__item-image img{
+    max-width: 82%;
+    max-height: 86%;
+    object-fit: contain;
 }
 .busket__item-content{
-    padding: 12px 12px 12px 0;
+    margin: 0;
+    padding: 0;
     gap: 10px;
+    min-height: 100px;
+    justify-content: space-between;
+}
+.busket__item-top{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
 .busket__item-title h3{
     font-size: 14px;
     line-height: 1.3;
+    max-width: none;
+    -webkit-line-clamp: 2;
+}
+.busket__item-info{
+    margin: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
 }
 .busket__item-about,
 .busket__item-volume{
     font-size: 12px;
+    color: #6B6F6B;
 }
-.busket__item-price{
-    font-size: 16px;
+.busket__item-volume:empty{
+    display: none;
+}
+
+/* Характеристики товару (обʼєм, тип засобу) — короткими плашками, щоб картка
+   несла ту саму інформацію, що й шапка сторінки товару. */
+.busket__item-specs{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    list-style: none;
+    margin: 2px 0 0;
+    padding: 0;
+}
+.busket__item-specs span{
+    font-size: 11px;
+    line-height: 1;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    color: #161616;
+    padding: 5px 8px;
+    border: 1px solid #DDDFD8;
+    background: #FAFBF7;
+}
+
+/* Наявність і артикул — дрібним рядком під характеристиками */
+.busket__item-status{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    font-size: 11px;
+    color: #6B6F6B;
+}
+.busket__item-stock{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #4F7A0B;
+    font-weight: 600;
+}
+.busket__item-stock::before{
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #A7C70E;
+}
+.busket__item-status.is-wait .busket__item-stock{
+    color: #96702A;
+}
+.busket__item-status.is-wait .busket__item-stock::before{
+    background: #E0A82E;
+}
+.busket__item-sku{
+    color: #9A9E99;
+}
+
+.busket__item-bottom{
+    gap: 12px;
 }
 .busket__item-count{
+    max-width: 104px;
+    height: 38px;
+    padding: 8px 12px;
     gap: 8px;
+    border: 1px solid #DDDFD8;
+}
+.busket__item-sum{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.1;
+}
+.busket__item-price{
+    font-size: 17px;
+}
+.busket__item-unit{
+    font-size: 11px;
+    color: #9A9E99;
+    margin-top: 2px;
+}
+.busket__item-unit.is-hidden{
+    display: none;
+}
+.busket__item-delete{
+    top: 12px;
+    right: 12px;
+    opacity: .5;
+    transition: opacity .3s ease;
+}
+.busket__item-delete:hover{
+    opacity: 1;
 }
 .busket__bottom-total{
     font-size: 20px;
+}
+
+/* Список товарів тягнеться на всю вільну висоту шухляди: у `.busket__block`
+   стояла фіксована висота 444px, через що під кнопкою лишалась порожня смуга,
+   а самі картки без потреби скролились. */
+.busket__inner > li:has(.busket__block){
+    flex: 1;
+    min-height: 0;
+    display: flex;
+}
+.busket__inner > li:has(.busket__block) > .busket__block{
+    height: auto;
+    min-height: 0;
+    width: 100%;
 }
 
 /* порожній мінікошик у шухляді: стан по центру.
@@ -2266,4 +2404,110 @@ body.hp-modal-open{
 .header__currency .header__lang-content{
     min-width: 46px;
     align-items: center;
+}
+
+/* Плавний скрол лише для тих, хто не просив зменшити рух */
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+}
+
+/* Skip-link: перша зупинка Tab-ом, видимий лише у фокусі */
+.hp-skip {
+    background: #111;
+    border-radius: 0 0 10px 0;
+    color: #fff;
+    font-size: 14px;
+    left: 0;
+    padding: 10px 16px;
+    position: fixed;
+    text-decoration: none;
+    top: 0;
+    transform: translateY(-120%);
+    transition: transform .15s ease;
+    z-index: 3000;
+}
+
+.hp-skip:focus,
+.hp-skip:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -4px;
+    transform: translateY(0);
+}
+
+/* Плаваюча кнопка дзвінка: зʼявляється після 40% прокрутки */
+.call-fab { position: fixed; right: 24px; bottom: 92px; z-index: 90; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: #161616; color: #fff; box-shadow: 0 10px 28px rgba(0,0,0,.3); opacity: 0; transform: translateY(16px); pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
+.call-fab.is-visible { opacity: 1; transform: none; pointer-events: auto; }
+.call-fab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 767px) { .call-fab { right: 16px; bottom: 78px; width: 52px; height: 52px; } }
+/* липка панель купівлі піднімає «нагору» на 80px — «подзвонити» їде разом із нею */
+body:has(.hp-buybar.is-visible) .call-fab { bottom: 142px; }
+
+/* Виняток — поле пошуку в шапці. Попап і так білий прямокутник на темному
+   тлі, і салатова рамка на ньому виглядала чужою. Тут фокус графітовий,
+   у тон кнопці пошуку. */
+.header__search-form input:focus{
+    border-color: #161616;
+    box-shadow: 0 0 0 3px rgba(22, 22, 22, .12);
+}
+
+/* Відкритий пошук: та сама кнопка стає хрестиком — повторний клік її закриває,
+   і зрозуміло, що робить кнопка. */
+.header__search.active .header__search-open{
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 6L18 18M18 6L6 18' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* ═══ Попап входу/реєстрації (замість сторінок /vhid і реєстрації) ═══ */
+.authpop{ overflow-y: auto; }
+.authpop [hidden]{ display: none !important; }
+.authpop__dialog{ max-width: 460px; margin: auto; text-align: left; }
+.authpop__tabs{ display: flex; gap: 8px; margin: 0 44px 20px 0; }
+.authpop__tab{
+    flex: 1 1 0; min-height: 44px; padding: 0 12px; border: 1px solid #D9D9D3; background: #FFF; color: #161616;
+    font: inherit; font-size: 14px; font-weight: 700; text-transform: uppercase; cursor: pointer;
+    transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+.authpop__tab:hover{ border-color: #161616; }
+.authpop__tab.is-active{ background: #161616; border-color: #161616; color: #FFF; }
+.authpop__lead{ margin-bottom: 20px; }
+.authpop__form{ display: grid; gap: 16px; }
+.authpop__form .iti{ width: 100%; }
+.authpop__agree{ font-size: 14px; font-weight: 500; line-height: 1.4; }
+.authpop__agree a{ text-decoration: underline; }
+.authpop__submit{ width: 100%; min-height: 48px; justify-content: center; }
+.authpop__tab:focus-visible,
+.authpop__form input:focus,
+.authpop__form input:focus-visible{
+    border-color: #A7C70E; box-shadow: none; outline: 1px solid #A7C70E; outline-offset: -1px;
+}
+@media (max-width: 575px){
+    .authpop{ align-items: flex-start; padding: 16px; }
+    .authpop__dialog{ padding: 32px 18px 24px; }
+}
+
+/* Плаваюча кнопка Telegram — та сама, що .call-fab, ліворуч від неї (bottom успадковує всі зсуви .call-fab) */
+.call-fab.call-fab--tg { right: calc(24px + 56px + 12px); }
+@media (max-width: 767px) { .call-fab.call-fab--tg { right: calc(16px + 52px + 10px); } }
+.call-fab--tg:focus-visible, .call-fab:focus-visible { outline: 1px solid #fff; outline-offset: -1px; box-shadow: none; }
+
+/* ═══ «Купити в 1 клік» на картках товару (модалка common/quick_order) ═══
+   Поводиться як «Додати в кошик»: на десктопі зʼявляється при наведенні,
+   на планшеті й телефоні видно завжди. */
+.product__item-quick{
+    width: 100%; min-height: 44px; margin-top: 6px; padding: 0 8px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 2px solid #161616; background: none; color: #161616;
+    font: inherit; font-size: 14px; font-weight: 700; text-transform: uppercase; line-height: 1.1; cursor: pointer;
+    opacity: 0; transform: translateY(6px); pointer-events: none;
+    transition: opacity .3s ease, transform .3s ease, background .3s ease, color .3s ease;
+}
+.product__item:hover .product__item-quick,
+.product__item:active .product__item-quick,
+.product__item:focus-within .product__item-quick{ opacity: 1; transform: none; pointer-events: auto; }
+.product__item-quick:hover{ background: #161616; color: #FFF; }
+.product__item-quick:focus-visible{ border-color: #A7C70E; box-shadow: none; outline: 1px solid #A7C70E; outline-offset: -1px; }
+@media (max-width: 999px){
+    .product__item-quick{ opacity: 1; transform: none; pointer-events: auto; }
+}
+@media (max-width: 767px){
+    .product__item-quick{ min-height: 40px; font-size: 12px; white-space: nowrap; }
 }

@@ -265,8 +265,12 @@ $data['main_category_id'] = $main_category_id;
 
 			if ($product_info['image']) {
 				$data['thumb'] = $this->model_tool_image->resize($product_info['image'], $this->config->get('theme_' . $this->config->get('config_theme') . '_image_thumb_width'), $this->config->get('theme_' . $this->config->get('config_theme') . '_image_thumb_height'));
+				// мініатюра під слайдером: квадрат 148 (74 × 2 для retina), заповнений
+				// як object-fit: cover — однакова з рештою мініатюр, а не 400×400
+				$data['thumb_nav'] = $this->model_tool_image->fit($product_info['image'], 148, 148, 0.06, true);
 			} else {
 				$data['thumb'] = '';
+				$data['thumb_nav'] = '';
 			}
 
 			$data['images'] = array();
@@ -284,7 +288,8 @@ $data['main_category_id'] = $main_category_id;
 
 				$data['images'][] = array(
 					'popup' => $popup_extra,
-					'thumb' => $thumb_extra
+					'thumb' => $thumb_extra,
+					'nav'   => $this->model_tool_image->fit($result['image'], 148, 148, 0.06, true)
 				);
 			}
 
@@ -469,7 +474,8 @@ $data['main_category_id'] = $main_category_id;
 			}
 
 			// Швидке замовлення + дані шапки картки (наявність, економія)
-			$data['quick_action'] = $this->url->link('checkout/quick/confirm', '', true);
+			// «Купити в 1 клік» — лист менеджеру без створення замовлення (стандарт групи)
+			$data['quick_action'] = $this->url->link('common/quick_order/order', '', true);
 
 			// Головні характеристики в шапці картки: Обʼєм, Тип засобу, Область застосування.
 			// Шукаємо їх серед атрибутів за назвою — так працює для всіх мов одразу.
@@ -496,6 +502,17 @@ $data['main_category_id'] = $main_category_id;
 			ksort($found);
 			$data['key_specs'] = array_values($found);
 			$data['in_stock']     = (int)$product_info['quantity'] > 0;
+
+			// товар уже в кошику: «в один клік» вимикається, плашка купівлі не показується
+			$data['in_cart'] = false;
+
+			foreach ($this->cart->getProducts() as $cart_product) {
+				if ((int)$cart_product['product_id'] == (int)$data['product_id']) {
+					$data['in_cart'] = true;
+
+					break;
+				}
+			}
 
 			$data['saving'] = false;
 
