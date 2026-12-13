@@ -638,6 +638,8 @@ a.contacts__item:hover{
     align-items: center;
     justify-content: space-between;
     gap: 24px;
+    /* той самий відступ під заголовком, що й у решти секцій (hm-sec__title) */
+    margin-bottom: 32px;
 }
 /* заголовок секції — той самий вигляд, що hm-sec__title/page-name по сайту */
 .product__viewed-title,
@@ -3622,6 +3624,9 @@ ul.pagination li.active a:hover{
 .about__image img[data-plx]{
     transform: scale(1.12);
 }
+@media (prefers-reduced-motion: reduce){
+    .about__image img[data-plx]{ transform: none; }
+}
 
 /* уніфікована пагінація: сторінки по центру, "Показано з..." справа, стрілки prev/next */
 
@@ -4523,7 +4528,7 @@ body.qo-open{
     min-width: 120px;
 }
 .product__keyspec-name{
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: .06em;
@@ -4733,23 +4738,6 @@ body.qo-open{
 .account__email-row input{
     flex: 1;
     min-width: 0;
-}
-.account__email-code{
-    flex-shrink: 0;
-    width: 54px;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-.account__email-code[disabled]{
-    opacity: .45;
-    cursor: not-allowed;
-}
-.account__hint--email{
-    margin-top: 6px;
-    font-size: 12px;
-    color: #9a9a9a;
 }
 
 
@@ -5941,6 +5929,7 @@ body.rvm-open{ overflow: hidden; }
     margin-bottom: 14px;
 }
 .checkout__auth-tab{
+    min-height: 44px; /* тап-таргет */
     padding: 11px 18px;
     font-size: 14px;
     font-weight: 700;
@@ -6791,14 +6780,19 @@ main.main > .seo-desc:has(~ :is(section, div)) { padding-bottom: 104px; }
 .header__account,
 .header__search-open,
 .header__fav,
+.product__count-minus,
+.product__count-plus,
 .hero__dot { position: relative; }
 
+/* ±кількості 16×16 і сердечко 36×36 лишаються такими на вигляд — зона дотику 44px через ::after */
 .header__busket::after,
 .header__burger::after,
 .header__account::after,
 .header__search-open::after,
 .header__fav::after,
 .product__item-wish::after,
+.product__count-minus::after,
+.product__count-plus::after,
 .hm-arrow::after {
     content: '';
     position: absolute;
@@ -6833,66 +6827,156 @@ main.main > .seo-desc:has(~ :is(section, div)) { padding-bottom: 104px; }
 #checkout-form label.is-invalid { color: #e35d5d; }
 
 
-/* ===== Липка панель купівлі на телефоні ===== */
+/* ===== Липка панель купівлі =====
+   Коли справжня кнопка «в кошик» іде за межі екрана, зʼявляється панель із
+   фото, назвою, ціною і тією ж дією: на комп'ютері — зверху під шапкою (її
+   висоту підставляє скрипт у --hp-buybar-top), на телефоні — знизу.
+   Розмітку будує JS теми. */
 .hp-buybar {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
-    z-index: 120;
+    z-index: 99;
+    background: #161616;
+    color: #FFF;
+    opacity: 0;
+    visibility: hidden;
+    transition: transform .28s ease, opacity .28s ease, visibility .28s;
+}
+.hp-buybar.is-visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+.hp-buybar__inner {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-    background: #161616;
-    border-top: 1px solid rgba(255,255,255,.12);
-    box-shadow: 0 -8px 24px rgba(0, 0, 0, .18);
-    transform: translateY(110%);
-    transition: transform .25s ease;
+    gap: 14px;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 10px 40px;
 }
-.hp-buybar.is-visible { transform: translateY(0); }
-.hp-buybar__info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.hp-buybar__img {
+    flex: 0 0 auto;
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    padding: 4px;
+    background: #FFF;
+}
+.hp-buybar__info {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+}
 .hp-buybar__title {
-    font-size: 12px;
-    line-height: 1.3;
-    opacity: .75;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.25;
     overflow: hidden;
     text-overflow: ellipsis;
     display: -webkit-box;
     -webkit-line-clamp: 1;
     -webkit-box-orient: vertical;
 }
-.hp-buybar__price { font-size: 17px; font-weight: 800; line-height: 1.2; }
+.hp-buybar__pricebox {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+.hp-buybar__price {
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+.hp-buybar__old {
+    font-size: 13px;
+    line-height: 1.2;
+    text-decoration: line-through;
+    opacity: .5;
+    white-space: nowrap;
+}
 .hp-buybar__btn {
     flex: 0 0 auto;
-    min-height: 44px;
-    padding: 0 20px;
+    min-height: 46px;
+    padding: 0 26px;
     border: 0;
-    border-radius: 25px;
     background: #A7C70E;
     color: #161616;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: .04em;
+    white-space: nowrap;
     cursor: pointer;
+    transition: background .3s ease, color .3s ease;
 }
+.hp-buybar__btn:hover:not(:disabled) { background: #FFF; }
 .hp-buybar__btn:disabled { opacity: .5; cursor: default; }
 .hp-buybar.is-added .hp-buybar__btn { background: rgba(46, 204, 113, .18); color: #2ecc71; }
-@media (min-width: 768px) { .hp-buybar { display: none; } }
+
+/* комп'ютер: зверху, під шапкою */
+@media (min-width: 768px) {
+    .hp-buybar {
+        top: var(--hp-buybar-top, 0px);
+        border-bottom: 1px solid rgba(255,255,255,.12);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, .22);
+        transform: translateY(-110%);
+    }
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+    .hp-buybar__inner { padding: 10px 24px; }
+}
+
+/* телефон: знизу, ціна під назвою */
+@media (max-width: 767px) {
+    .hp-buybar {
+        bottom: 0;
+        border-top: 1px solid rgba(255,255,255,.12);
+        box-shadow: 0 -8px 24px rgba(0, 0, 0, .22);
+        transform: translateY(110%);
+    }
+    .hp-buybar__inner {
+        gap: 10px;
+        padding: 8px 14px calc(8px + env(safe-area-inset-bottom));
+    }
+    .hp-buybar__img { width: 42px; height: 42px; }
+    .hp-buybar__info { gap: 1px; }
+    .hp-buybar__title { font-size: 12px; font-weight: 600; opacity: .8; }
+    .hp-buybar__pricebox { gap: 6px; }
+    .hp-buybar__price { font-size: 16px; }
+    .hp-buybar__old { font-size: 11px; }
+    .hp-buybar__btn { min-height: 42px; padding: 0 16px; font-size: 12px; }
+
+    /* плаваючі кнопки не мають ховатись за панеллю */
+    body.has-buybar .hp-totop { bottom: calc(24px + 62px); }
+    body.has-buybar .call-fab { bottom: calc(92px + 62px); }
+}
+
+/* найвужчі екрани: місця під широку кнопку вже немає */
+@media (max-width: 400px) {
+    .hp-buybar__inner { padding-left: 10px; padding-right: 10px; gap: 8px; }
+    .hp-buybar__img { width: 38px; height: 38px; }
+    .hp-buybar__btn { padding: 0 12px; letter-spacing: .02em; }
+}
+
 @media (prefers-reduced-motion: reduce) { .hp-buybar { transition: none; } }
 
 
 /* ===== Кнопка «нагору» ===== */
 .hp-totop {
     position: fixed;
-    right: 16px;
-    bottom: 16px;
-    z-index: 110;
+    right: 24px;
+    bottom: 24px;
+    z-index: 90;
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: 56px;
+    height: 56px;
     padding: 0;
     border: 1px solid rgba(255,255,255,.18);
     border-radius: 50%;
@@ -6908,7 +6992,7 @@ main.main > .seo-desc:has(~ :is(section, div)) { padding-bottom: 104px; }
 .hp-totop:hover { opacity: 1; }
 /* липка панель купівлі на телефоні — піднімаємо кнопку над нею */
 .hp-buybar.is-visible ~ .hp-totop { bottom: 80px; }
-@media (max-width: 767px) { .hp-totop { right: 12px; bottom: 12px; } }
+@media (max-width: 767px) { .hp-totop { right: 16px; bottom: 16px; width: 52px; height: 52px; } }
 @media (prefers-reduced-motion: reduce) { .hp-totop { transition: none; } }
 
 /* ===== Видимий фокус з клавіатури =====
@@ -6969,7 +7053,7 @@ summary:focus-visible,
 .hp-cookie__link { color: #A7C70E; text-decoration: underline; text-underline-offset: 2px; }
 .hp-cookie__actions { display: flex; gap: 8px; flex: 0 0 auto; }
 .hp-cookie__btn {
-    min-height: 40px;
+    min-height: 44px; /* тап-ціль ≥44px */
     padding: 0 16px;
     border-radius: 20px;
     border: 1px solid rgba(255,255,255,.16);
@@ -6990,3 +7074,671 @@ summary:focus-visible,
     .hp-cookie__btn { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .hp-cookie { transition: none; } }
+
+/* Випадайки підказок мають бути ВИЩЕ cookie-банера (z-index 130):
+   інакше банер накриває список відділень унизу чекаута. */
+.checkout__suggest {
+  z-index: 200;
+}
+
+
+/* ---------- кабінет: вкладки замовлень по магазинах групи ---------- */
+.hp-store-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    list-style: none;
+    margin: 16px 0;
+    padding: 0;
+}
+
+.hp-store-tabs li {
+    margin: 0;
+}
+
+.hp-store-tabs a {
+    align-items: center;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    color: inherit;
+    display: inline-flex;
+    font-size: 13px;
+    gap: 6px;
+    opacity: .75;
+    padding: 7px 14px;
+    text-decoration: none;
+    transition: opacity .15s ease, background .15s ease;
+}
+
+.hp-store-tabs a:hover {
+    opacity: 1;
+}
+
+.hp-store-tabs li.is-active a {
+    background: var(--store-color, rgba(127, 127, 127, .14));
+    opacity: 1;
+}
+
+.hp-store-tabs__count {
+    font-size: 11px;
+    opacity: .7;
+}
+
+/* Картка замовлення з іншого магазину нічого свого не перевизначає:
+   розмітка в неї та сама, тож і стилі беруться від звичайної картки. */
+
+.account-orders__open,
+.order__open {
+    font-size: 12px;
+    margin-left: auto;
+    opacity: .75;
+    white-space: nowrap;
+}
+
+
+/* ---------- єдиний вигляд статусу замовлення (вся група) ---------- */
+.account-orders__status,
+.order__status {
+    border-radius: 999px;
+    display: inline-block;
+    font-size: 12px;
+    line-height: 1.3;
+    padding: 4px 10px;
+    white-space: nowrap;
+}
+
+.account-orders__status.is-wait,
+.order__status.is-wait {
+    background: rgba(240, 173, 78, .16);
+    color: #b9770e;
+}
+
+.account-orders__status.is-ok,
+.order__status.is-ok {
+    background: rgba(76, 175, 80, .16);
+    color: #2e7d32;
+}
+
+.account-orders__status.is-fail,
+.order__status.is-fail {
+    background: rgba(224, 49, 49, .14);
+    color: #c0392b;
+}
+
+/* ---------- каталог: перемикач «Товари / Галерея» ---------- */
+.hp-viewtabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.hp-viewtabs__item {
+    background: #fff;
+    border: 1px solid #E1E1E1;
+    border-radius: 999px;
+    color: #161616;
+    cursor: pointer;
+    font: inherit;
+    font-size: 14px;
+    padding: 8px 18px;
+    transition: background .15s ease, border-color .15s ease;
+}
+
+.hp-viewtabs__item:hover {
+    border-color: #A7C70E;
+}
+
+.hp-viewtabs__item.is-active {
+    background: #A7C70E;
+    border-color: #A7C70E;
+    color: #161616;
+}
+
+[data-view-pane][hidden] {
+    display: none !important;
+}
+
+
+/* Картка замовлення з іншого магазину виглядає точно як своя: власних
+   відступів, рамок і сітки вона не має — усе береться від звичайної картки.
+   Тут лишається тільки те, чого в своїй картці не буває. */
+
+.hp-order__note,
+.order__note,
+.account-orders__note {
+    font-size: 13px;
+    margin: 10px 0;
+    opacity: .75;
+}
+
+/* позиція без картинки: у спільній базі зберігаються лише назва й сума,
+   тож колонка під мініатюру просто зникає, а не лишається порожньою */
+.order__item--plain {
+    grid-template-columns: 1fr auto;
+}
+
+/* Адреси з інших магазинів показані в тому ж списку тими ж плитками —
+   окремих стилів для них немає, лише підпис магазину в наявному бейджі. */
+
+/* тизер накриває сторінку цілком, тому cookie-банер піднімаємо над ним:
+   згода на куки — це і є та взаємодія, після якої вмикається звук */
+.hp-cookie,
+.cookie-banner,
+[data-cookie-banner] {
+    z-index: 10001;
+}
+
+/* ===== 404: у стилі порожнього кошика — заголовок, пошук, популярні розділи, кнопка на головну ===== */
+.nf__box{
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 24px 0 48px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+}
+.nf__code{
+    font-size: 96px;
+    font-weight: 700;
+    line-height: 1;
+    color: #A7C70E;
+}
+.nf__title{
+    margin: 0;
+}
+.nf__text{
+    font-size: 15px;
+    line-height: 1.5;
+    color: #4a4a4a;
+}
+.nf__search{
+    width: 100%;
+    max-width: 420px;
+    margin-top: 8px;
+}
+.nf__label{
+    margin-top: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: #767676;
+}
+.nf__links{
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+.nf__home{
+    margin-top: 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+@media (max-width: 767px){
+    .nf__code{ font-size: 64px; }
+}
+
+/* порожній результат пошуку — той самий блок, що порожній кошик; у сітці займає всю ширину */
+.catalog__content > .checkout__empty{
+    grid-column: 1 / -1;
+}
+
+/* ===== Оверлеї попапів: єдиний стандарт групи — затемнення + розмиття фону ===== */
+.side-overlay, .su-overlay, .otp-modal, .fb-modal, .hp-overlay, .hm-lightbox, .cui-overlay, .qo__overlay, .rvm__overlay, .cdm__overlay,
+body.search-overlay-open::after, body.search-overlay-open .header::after { background: rgba(8, 8, 8, .72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+
+
+/* ===== Крапки стрічок на малих екранах =====
+   Прямокутні смужки, як у героя. Стрілки на телефоні ховаємо — замість них
+   крапки під стрічкою. Малює їх script.js, максимум шість за раз. */
+.hm-dots {
+    display: none;
+}
+
+@media (max-width: 767px) {
+    .hm-slider-wrap .hm-arrow {
+        display: none;
+    }
+
+    .hm-dots {
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 16px;
+    }
+
+    .hm-dot {
+        width: 34px;
+        height: 4px;
+        padding: 0;
+        border: 0;
+        border-radius: 2px;
+        background: rgba(22, 22, 22, .2);
+        cursor: pointer;
+        transition: background .3s ease;
+    }
+
+    .hm-dot.is-active {
+        background: #A7C70E;
+    }
+
+    /* на темному тизері відгуків смужки світлі */
+    .rv-teaser--dark .hm-dot {
+        background: rgba(255, 255, 255, .35);
+    }
+
+    .rv-teaser--dark .hm-dot.is-active {
+        background: #A7C70E;
+    }
+}
+
+/* ===== Фокус у полях вводу =====
+   Вище є два правила з контуром `outline: 2px solid #A7C70E` — глобальне
+   `:focus-visible` і перелік із input/select/textarea. На полі пошуку в шапці
+   цей салатовий контур лягав поверх власної рамки поля й читався як чужа
+   зелена обводка. Для текстових полів контур прибираємо: у них є свій стан
+   (рамка + мʼякий ореол). Прапорці, перемикачі, посилання й кнопки контур
+   зберігають — там показати фокус більше нічим. */
+input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: none;
+}
+
+/* ===== Кабінет: доведення під стиль сайту ===== */
+
+/* display у .account__field сильніший за атрибут hidden, і поле «Код
+   підтвердження» висіло у формі постійно, хоч воно потрібне лише після зміни
+   пошти (той самий випадок уже гасився для .checkout__block). */
+.account__form [hidden],
+.account__panel [hidden]{
+    display: none !important;
+}
+
+/* поле пошти не розтягувалось на всю колонку — `flex: 1` перебивала ширина
+   інпута за замовчуванням */
+.account__email-row > input{
+    flex: 1 1 auto;
+    width: 100%;
+}
+
+/* Блок «Єдиний профіль»: був у чужій блакитній гамі (#1ea7e0) — переводимо на
+   фірмові лаймовий і графітовий, плашки робимо прямокутними, як решта теми. */
+.account-group__switch input:checked + .account-group__track{
+    background: #A7C70E;
+}
+.account-group__switch input:focus-visible + .account-group__track{
+    outline: 2px solid #A7C70E;
+}
+.account-group__label{
+    gap: 3px;
+}
+.account-group__label small{
+    opacity: .55;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+}
+.order-group__badge{
+    border-radius: 0;
+    padding: 5px 10px;
+    font-size: 11px;
+    color: #161616;
+    background: color-mix(in srgb, var(--badge, #A7C70E) 14%, #fff);
+    border: 1px solid color-mix(in srgb, var(--badge, #A7C70E) 40%, #DDDFD8);
+}
+.order-group__badge::before{
+    width: 6px;
+    height: 6px;
+    background: var(--badge, #A7C70E);
+}
+.order-group__badge--own{
+    background: #161616;
+    border-color: #161616;
+    color: #fff;
+    outline: none;
+}
+.order-group__badge--own::before{
+    background: #A7C70E;
+}
+
+/* список магазинів групи: підпис окремим рядком, плашки під ним — на телефоні
+   вони інакше тиснулись у стовпчик із різними відступами */
+.account-group__sites{
+    display: block;
+    margin-top: 16px;
+}
+.account-group__sites-label{
+    display: block;
+    margin-bottom: 8px;
+}
+.account-group__sites-list{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* поле з олівцем у флекс-рядку стискалось до своєї типової ширини */
+.account__email-row > .hp-field-locked{
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.hp-field-locked input{
+    width: 100%;
+}
+
+/* ===== Атрибут hidden мусить ховати ===== 
+   У темі є глобальне `button { display: flex }`, і воно перебивало браузерне
+   `[hidden] { display: none }`. Через це вікно крапок у стрічках не працювало:
+   слайдер із десятьма слайдами показував усі десять смужок, вони стискались і
+   розтягувались на всю ширину замість восьми по центру. */
+[hidden]{
+    display: none !important;
+}
+
+/* крапки на темному тлі: світліші, ніж були — на майже чорному .35 губилось */
+@media (max-width: 767px) {
+    .rv-teaser--dark .hm-dot{
+        background: rgba(255, 255, 255, .5);
+    }
+    .rv-teaser--dark .hm-dot.is-active{
+        background: #A7C70E;
+    }
+    .hm-dot{
+        flex: 0 0 34px;
+    }
+}
+
+/* перемикач сітки 2/4 колонки на телефоні не потрібен — там завжди дві */
+@media (max-width: 767px) {
+    .cui-grid-toggle{
+        display: none;
+    }
+}
+
+/* дві картки обраного в рядок на вузькому екрані: місця під іконку вже немає,
+   інакше підпис кнопки обрізається до «Дода…» */
+@media (max-width: 479px) {
+    .account__wishlist-add{
+        padding: 10px 6px;
+        gap: 0;
+        font-size: 12px;
+    }
+    .account__wishlist-add svg{
+        display: none;
+    }
+}
+
+/* перемикач звуку в герої на телефоні — зверху під шапкою, а не над кнопкою */
+@media (max-width: 767px) {
+    .hero__sound{
+        top: 16px;
+        bottom: auto;
+    }
+}
+
+/* Вкладки опису й характеристик стояли надто далеко від блоку з іконками:
+   56px зовнішнього відступу плюс 48px внутрішнього давали понад сотню пікселів
+   порожнечі під карткою. Лишаємо повітря, але вдвічі менше. */
+.product__bottom{
+    margin-top: 28px;
+    padding-top: 28px;
+}
+@media (max-width: 767px) {
+    .product__bottom{
+        margin-top: 20px;
+        padding-top: 20px;
+    }
+}
+
+/* Темний тизер відгуків малює власне тло.
+   Клас --dark лише перефарбовував текст у білий, а фон брався від сторінки:
+   на головній вона темна (#121212) і все читалось, а на картці товару — біла,
+   тож ім'я, товар і сам відгук зникали (лишались аватар, дата й зірки). */
+.rv-teaser--dark{
+    background: #121212;
+    padding-top: 56px;
+    padding-bottom: 56px;
+}
+.rv-teaser--dark .hm-sec__title,
+.rv-teaser--dark .rv-teaser__title,
+.rv-teaser--dark .rv-card__text,
+.rv-teaser--dark .rv-card__product{
+    color: #FFF;
+}
+.rv-teaser--dark .rv-card__meta{
+    color: rgba(255, 255, 255, .6);
+}
+@media (max-width: 767px) {
+    .rv-teaser--dark{
+        padding-top: 40px;
+        padding-bottom: 40px;
+    }
+}
+
+/* Листалка в темному блоці відгуків стояла впритул до картки (16px), а під нею
+   лишалось 64px — через це вона читалась як прилипла до відгуку. Балансуємо. */
+@media (max-width: 767px) {
+    .rv-teaser--dark .hm-dots{
+        margin-top: 30px;
+    }
+    /* під крапками має лишатись помітне поле, інакше вони читаються як
+       притиснуті до межі темної секції. Селектор подвійний: на картці товару
+       секцію перебивало правило з вищою специфічністю і там лишалось 32px. */
+    .rv-teaser.rv-teaser--dark{
+        padding-bottom: 52px;
+    }
+}
+
+/* Відгуки й стрічки головної: слайдер має внутрішній відступ 10px під тіні,
+   тож снап рівняємо по контенту — картка стоїть по краю контейнера,
+   а наступна не визирає справа */
+.hm-slider,
+.rv-teaser__slider{
+    scroll-padding-inline: 10px;
+}
+
+/* Пошук країни в полі телефону — компактний рядок з лупою, а не копія
+   великих полів форми (тягнув їхні 52px, жирний 16px і контур фокуса) */
+.iti input.iti__search-input,
+.iti input.iti__search-input:focus{
+    box-sizing: border-box;
+    width: 100%;
+    height: 42px;
+    min-height: 42px;
+    margin: 0;
+    padding: 0 12px 0 38px;
+    border: 0;
+    border-bottom: 1px solid var(--iti-border-color, #e5e5e5);
+    border-radius: 0;
+    box-shadow: none;
+    outline: none;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 42px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a8a' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 13px 50%;
+    background-size: 16px 16px;
+}
+.iti input.iti__search-input:focus{
+    border-bottom-color: #A7C70E;
+}
+.iti input.iti__search-input::placeholder{
+    font-weight: 400;
+    opacity: .7;
+}
+
+/* ===== Чекаут: валідатор і пропозиція кабінету (як на autochemicals, 2026-12-13) =====
+   Один вигляд помилки, як в інших формах магазину: червона рамка поля + текст
+   під ним. Фокус і помилка — ОДИН контур (рамка + outline 1px поверх неї),
+   без ореолу box-shadow, що стояв вище. */
+#checkout-form input:not([type="checkbox"]):not([type="radio"]):focus,
+#checkout-form input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+#checkout-form select:focus,
+#checkout-form textarea:focus{
+    border-color: #A7C70E;
+    box-shadow: none;
+    outline: 1px solid #A7C70E;
+    outline-offset: -1px;
+}
+#checkout-form input.is-invalid,
+#checkout-form select.is-invalid,
+#checkout-form textarea.is-invalid,
+#checkout-form input.is-invalid:focus,
+#checkout-form input.is-invalid:focus-visible{
+    border-color: #FF3D12 !important;
+    box-shadow: none !important;
+    outline: 1px solid #FF3D12;
+    outline-offset: -1px;
+}
+#checkout-form .account__radio.is-invalid,
+#checkout-form .checkout__dest-types.is-invalid .checkout__dest-legend{
+    color: #FF3D12;
+}
+#checkout-form .account__field-error{
+    font-size: 14px;
+    line-height: 1.4;
+}
+#checkout-form .account__radio + .account__field-error{
+    margin-top: -8px;
+    margin-bottom: 12px;
+}
+/* обовʼязкові поля — зірочка; необовʼязкові — сіра позначка */
+#checkout-form .is-req::after{
+    content: " *";
+    color: #FF3D12;
+}
+.checkout__opt{
+    font-weight: 500;
+    text-transform: none;
+    color: #6b6b6b;
+}
+.checkout__hint{
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.45;
+    color: #6b6b6b;
+}
+.checkout__block-payments .checkout__hint{
+    flex-basis: 100%;
+}
+.checkout__carrier{
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+/* плашка «увійдіть / створіть кабінет» під телефоном або поштою */
+.checkout__callout{
+    margin-top: 4px;
+    padding: 14px 16px;
+    border: 1px solid #E5E5E0;
+    border-left: 4px solid #A7C70E;
+    background: #F4F6E8;
+}
+.checkout__callout[hidden]{
+    display: none;
+}
+.checkout__callout-title{
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #161616;
+}
+.checkout__callout-text{
+    margin: 0 0 10px;
+    font-size: 14px;
+    line-height: 1.45;
+    color: #161616;
+}
+.checkout__callout-acts{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+}
+.checkout__callout-go{
+    min-height: 44px;
+    padding: 10px 18px;
+    font-size: 14px;
+}
+.checkout__callout-link{
+    min-height: 44px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    color: #161616;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+.checkout__callout-link:hover{
+    color: #5d7000;
+}
+.checkout__callout-go:focus-visible,
+.checkout__callout-link:focus-visible{
+    box-shadow: none;
+    outline: 1px solid #161616;
+    outline-offset: -1px;
+}
+@media (max-width: 575px){
+    .checkout__callout-go{
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+/* вибір між розбіжними даними з минулих замовлень (після коду) */
+.co-choice-modal .otp-modal__dialog{
+    text-align: left;
+}
+.co-choice{
+    margin: 16px 0 0;
+    padding: 0;
+    border: 0;
+}
+.co-choice legend{
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+.co-choice__opt{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    margin: 0 0 6px;
+    padding: 8px 12px;
+    border: 1px solid #D9D9D3;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.co-choice__opt:hover,
+.co-choice__opt:has(input:checked){
+    border-color: #161616;
+}
+.co-choice__opt:has(input:checked){
+    background: #F4F6E8;
+}
+.co-choice__opt:focus-within{
+    border-color: #A7C70E;
+    box-shadow: none;
+    outline: 1px solid #A7C70E;
+    outline-offset: -1px;
+}
+.co-choice__opt input{
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: #161616;
+    outline: none !important;
+}

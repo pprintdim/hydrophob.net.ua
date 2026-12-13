@@ -20,7 +20,7 @@ if (typeof gtag === 'function') { gtag('event', 'begin_checkout', {{ ga_checkout
 
       <div class="checkout__inner">
         <div class="checkout__content">
-          <form class="checkout__box" id="checkout-form" data-checkout-form onsubmit="return false;">
+          <form class="checkout__box" id="checkout-form" data-checkout-form onsubmit="return false;" novalidate>
 
             <p class="checkout__error" data-checkout-error hidden></p>
 
@@ -30,30 +30,33 @@ if (typeof gtag === 'function') { gtag('event', 'begin_checkout', {{ ga_checkout
                 {{ co_contacts|default('Контактні дані') }}
               </h2>
               {% if not logged %}
-              {# новий покупець реєструється, наявний — входить по коду на пошту #}
+              {# гість оформлює без реєстрації, наявний покупець — за бажанням входить по коду на пошту #}
               <div class="checkout__auth-tabs" data-auth-tabs>
-                <button type="button" class="checkout__auth-tab is-active" data-auth-mode="register">{{ co_mode_register|default('Новий покупець') }}</button>
+                <button type="button" class="checkout__auth-tab is-active" data-auth-mode="register">{{ co_mode_register|default('Без реєстрації') }}</button>
                 <button type="button" class="checkout__auth-tab" data-auth-mode="login">{{ co_mode_login|default('Я вже маю акаунт') }}</button>
               </div>
-              <p class="checkout__auth-hint" data-auth-hint>{{ co_hint_register|default('Заповніть контакти — на пошту прийде код підтвердження, і ми створимо акаунт із вашими замовленнями.') }}</p>
+              <p class="checkout__auth-hint" data-auth-hint>{{ co_hint_register|default('Реєстрація не потрібна — просто оформіть замовлення, менеджер зателефонує для підтвердження.') }}</p>
               {% endif %}
 
               <div class="checkout__block-inputs">
                 <div class="account__field" data-auth-field="register">
-                  <label for="co-firstname">{{ co_firstname|default("Ім'я") }}</label>
-                  <input type="text" id="co-firstname" name="firstname" value="{{ customer_firstname }}" autocomplete="given-name" required>
+                  <label for="co-firstname" class="is-req">{{ co_firstname|default("Ім'я") }}</label>
+                  <input type="text" id="co-firstname" name="firstname" value="{{ customer_firstname }}" autocomplete="given-name" maxlength="32" required>
                 </div>
                 <div class="account__field" data-auth-field="register">
-                  <label for="co-lastname">{{ co_lastname|default('Прізвище') }}</label>
-                  <input type="text" id="co-lastname" name="lastname" value="{{ customer_lastname }}" autocomplete="family-name">
+                  <label for="co-lastname">{{ co_lastname|default('Прізвище') }} <span class="checkout__opt">{{ co_optional_mark|default('') }}</span></label>
+                  <input type="text" id="co-lastname" name="lastname" value="{{ customer_lastname != '-' ? customer_lastname : '' }}" autocomplete="family-name" maxlength="32">
                 </div>
                 <div class="account__field" data-auth-field="register">
-                  <label for="co-phone">{{ co_telephone|default('Телефон') }}</label>
-                  <input type="tel" id="co-phone" name="telephone" value="{{ customer_telephone }}" autocomplete="tel" required>
+                  <label for="co-phone" class="is-req">{{ co_telephone|default('Телефон') }}</label>
+                  <input type="tel" id="co-phone" name="telephone" value="{{ customer_telephone }}" autocomplete="tel" required data-phone-input>
+                  {% if not logged %}<div class="checkout__callout" data-co-callout="telephone" aria-live="polite" hidden></div>{% endif %}
                 </div>
                 <div class="account__field" data-auth-field="both">
-                  <label for="co-email">{{ co_email|default('E-Mail') }}</label>
-                  <input type="email" id="co-email" name="email" value="{{ customer_email }}" autocomplete="email" required>
+                  <label for="co-email">{{ co_email|default('E-Mail') }} <span class="checkout__opt" data-auth-optional>{{ co_optional_mark|default('') }}</span></label>
+                  <input type="email" id="co-email" name="email" value="{{ customer_email }}" autocomplete="email" aria-describedby="co-email-hint">
+                  <small class="checkout__hint" id="co-email-hint" data-auth-optional>{{ co_email_hint|default('Вкажіть, якщо хочете отримати підтвердження й трек-номер на пошту.') }}</small>
+                  {% if not logged %}<div class="checkout__callout" data-co-callout="email" aria-live="polite" hidden></div>{% endif %}
                 </div>
                 {% if not logged %}
                 <div class="checkout__auth-login" data-auth-login hidden>
@@ -71,33 +74,47 @@ if (typeof gtag === 'function') { gtag('event', 'begin_checkout', {{ ga_checkout
                 {{ co_delivery|default('Доставка') }}
               </h2>
               <div class="checkout__block-delivery">
+                {# доставка лише Новою Поштою — у відділення або поштомат #}
                 <div class="account__field" style="grid-column: span 3;">
-                  <label for="co-carrier">{{ co_carrier|default('Перевізник') }}</label>
-                  <select id="co-carrier" name="shipping_method">
-                    {% for carrier in carriers %}
-                    <option value="{{ carrier.code }}"{% if loop.first %} selected{% endif %} data-warehouse="{{ carrier.warehouse ? 1 : 0 }}">{{ carrier.title }}</option>
-                    {% endfor %}
-                  </select>
+                  <span class="checkout__dest-legend">{{ co_carrier|default('Перевізник') }}</span>
+                  <p class="checkout__carrier">{{ carriers[0].title|default(co_carrier_np|default('Нова Пошта')) }}</p>
+                  <input type="hidden" id="co-carrier" name="shipping_method" value="delivery.novaposhta">
                 </div>
-                <div class="checkout__dest-types" data-dest-types style="grid-column: span 3;" hidden>
+                <div class="checkout__dest-types" data-dest-types style="grid-column: span 3;">
                   <span class="checkout__dest-legend">{{ co_dest_type|default('Спосіб отримання') }}</span>
                   <div class="checkout__dest-list">
                     <label class="account__radio" data-dest-option="branch"><input type="radio" name="dest_type" value="branch" checked> {{ co_dest_branch|default('Відділення') }}</label>
                     <label class="account__radio" data-dest-option="postomat"><input type="radio" name="dest_type" value="postomat"> {{ co_dest_postomat|default('Поштомат') }}</label>
-                    <label class="account__radio" data-dest-option="courier"><input type="radio" name="dest_type" value="courier"> {{ co_dest_courier|default("Кур'єр на адресу") }}</label>
                   </div>
                 </div>
                 <div class="account__field checkout__city" style="grid-column: span 3;" data-city-wrap>
-                  <label for="co-city">{{ co_city|default('Місто') }}</label>
+                  <label for="co-city" class="is-req">{{ co_city|default('Місто') }}</label>
                   <input type="text" id="co-city" name="city" value="{{ default_city }}" autocomplete="off" data-city-input>
                   <div class="checkout__suggest" data-city-list hidden></div>
                 </div>
                 <div class="account__field checkout__branch" style="grid-column: span 3;" data-dest-wrap>
-                  <label for="co-dest" data-dest-label>{{ co_warehouse|default('Відділення') }}</label>
+                  <label for="co-dest" class="is-req" data-dest-label>{{ co_warehouse|default('Відділення') }}</label>
                   <input type="text" id="co-dest" name="destination" value="{{ default_address }}" autocomplete="off" data-dest-input>
                   <div class="checkout__suggest" data-dest-list hidden></div>
                 </div>
-                <p class="checkout__pickup" data-pickup-info hidden>{{ co_pickup|default('Самовивіз за адресою:') }} {{ pickup_address }}</p>
+              </div>
+            </div>
+
+            <div class="checkout__block">
+              <label class="account__radio checkout__recipient-toggle"><input type="checkbox" name="other_recipient" value="1" data-checkout-recipient> {{ text_other_recipient }}</label>
+              <div class="checkout__block-inputs checkout__recipient" data-checkout-recipient-fields hidden>
+                <div class="account__field">
+                  <label for="co-rec-first" class="is-req">{{ entry_recipient_firstname }}</label>
+                  <input type="text" id="co-rec-first" name="recipient_firstname" autocomplete="off" maxlength="32">
+                </div>
+                <div class="account__field">
+                  <label for="co-rec-last">{{ entry_recipient_lastname }} <span class="checkout__opt">{{ co_optional_mark|default('') }}</span></label>
+                  <input type="text" id="co-rec-last" name="recipient_lastname" autocomplete="off" maxlength="32">
+                </div>
+                <div class="account__field">
+                  <label for="co-rec-phone" class="is-req">{{ entry_recipient_phone }}</label>
+                  <input type="tel" id="co-rec-phone" name="recipient_phone" autocomplete="off" data-phone-input>
+                </div>
               </div>
             </div>
 
@@ -110,6 +127,7 @@ if (typeof gtag === 'function') { gtag('event', 'begin_checkout', {{ ga_checkout
                 {% for method in payment_methods %}
                 <label class="account__radio"><input type="radio" name="payment_method" value="{{ method.code }}"{% if loop.first %} checked{% endif %}> {{ method.title }}</label>
                 {% endfor %}
+                <p class="checkout__hint">{{ co_pay_cod_hint|default('Оплата при отриманні товару — накладений платіж, без передоплати') }}</p>
               </div>
             </div>
 
@@ -120,6 +138,8 @@ if (typeof gtag === 'function') { gtag('event', 'begin_checkout', {{ ga_checkout
               </div>
             </div>
 
+
+            <label class="account__radio checkout__agreement" style="max-width: 828px;"><input type="checkbox" name="agreement" value="1"> <span>{{ text_agreement_link }}</span></label>
 
             <div class="account__actions account__actions--split" style="max-width: 828px;">
               <a href="{{ cart_link }}" class="btn-2 btn-2--ghost">{{ co_back|default('Назад у кошик') }}</a>
@@ -182,31 +202,54 @@ if (typeof gtag === 'function') { gtag('event', 'begin_checkout', {{ ga_checkout
 window.hpCheckout = {
     logged: {{ logged ? 'true' : 'false' }},
     defaultDestType: {{ default_dest_type|default('')|json_encode|raw }},
-    citySearch: {{ city_search_url|json_encode|raw }},
-    warehouseSearch: {{ warehouse_search_url|json_encode|raw }},
-    pickupAddress: {{ pickup_address|json_encode|raw }},
+    npUrl: {{ np_url|json_encode|raw }},
+    meestUrl: {{ meest_url|json_encode|raw }},
     labels: {
         branch: {{ co_warehouse|default('Відділення')|json_encode|raw }},
-        postomat: {{ co_dest_postomat|default('Поштомат')|json_encode|raw }},
-        courier: {{ co_address|default('Адреса доставки')|json_encode|raw }}
+        postomat: {{ co_dest_postomat|default('Поштомат')|json_encode|raw }}
     },
     placeholders: {
         branch: {{ co_ph_branch|default('Почніть вводити номер або вулицю')|json_encode|raw }},
-        postomat: {{ co_ph_postomat|default('Почніть вводити номер поштомата')|json_encode|raw }},
-        courier: {{ co_ph_courier|default('Вулиця, будинок, квартира')|json_encode|raw }}
+        postomat: {{ co_ph_postomat|default('Почніть вводити номер поштомата')|json_encode|raw }}
     },
     otpTitle: {{ co_otp_title|default('Підтвердження пошти')|json_encode|raw }},
     text: {
-        hintRegister: {{ co_hint_register|default('Заповніть контакти — на пошту прийде код підтвердження, і ми створимо акаунт із вашими замовленнями.')|json_encode|raw }},
+        hintRegister: {{ co_hint_register|default('Реєстрація не потрібна — просто оформіть замовлення, менеджер зателефонує для підтвердження.')|json_encode|raw }},
         hintLogin: {{ co_hint_login|default('Вкажіть пошту акаунта — надішлемо код для входу, контакти підставляться автоматично.')|json_encode|raw }},
         email: {{ co_err_email|default('Вкажіть коректну пошту')|json_encode|raw }},
         city: {{ co_err_city|default('Вкажіть населений пункт')|json_encode|raw }},
+        cityPick: {{ error_field_city_list|default('Оберіть населений пункт зі списку підказок')|json_encode|raw }},
+        pointPick: {{ error_field_pickup_list|default('Оберіть відділення або поштомат зі списку підказок')|json_encode|raw }},
         warehouse: {{ co_err_warehouse|default('Оберіть відділення')|json_encode|raw }},
         postomat: {{ co_err_postomat|default('Оберіть поштомат')|json_encode|raw }},
-        address: {{ co_err_address|default('Вкажіть адресу доставки')|json_encode|raw }},
+        firstname: {{ error_field_firstname|default('Вкажіть імʼя — від 2 літер')|json_encode|raw }},
+        lastname: {{ error_field_lastname|default('Вкажіть прізвище — від 2 літер')|json_encode|raw }},
+        phone: {{ error_field_phone_format|default('Вкажіть мобільний телефон повністю')|json_encode|raw }},
+        emailFormat: {{ error_field_email_format|default('Перевірте адресу пошти — схоже, в ній помилка')|json_encode|raw }},
+        agreement: {{ co_err_agreement|default('Підтвердіть згоду з умовами обробки персональних даних')|json_encode|raw }},
+        fill: {{ co_err_fill|default('Перевірте виділені поля — без них не зможемо відправити замовлення')|json_encode|raw }},
         common: {{ co_err_common|default('Не вдалося оформити замовлення. Спробуйте ще раз.')|json_encode|raw }}
-    }
+    }{% if not logged %},
+    // пропозиція увійти / створити кабінет (account/checkout_auth)
+    coAuth: {
+        login_title: {{ co_ca_login_title|json_encode|raw }},
+        login_text: {{ co_ca_login_text|json_encode|raw }},
+        login_found_text: {{ co_ca_login_found_text|json_encode|raw }},
+        login_btn: {{ co_ca_login_btn|json_encode|raw }},
+        guest: {{ co_ca_guest|json_encode|raw }},
+        suggest_title: {{ co_ca_suggest_title|json_encode|raw }},
+        suggest_found: {{ co_ca_suggest_found|json_encode|raw }},
+        suggest_typed: {{ co_ca_suggest_typed|json_encode|raw }},
+        suggest_none: {{ co_ca_suggest_none|json_encode|raw }},
+        create_btn: {{ co_ca_create_btn|json_encode|raw }},
+        send_create: {{ co_ca_send_create|json_encode|raw }},
+        other_email: {{ co_ca_other_email|json_encode|raw }},
+        later: {{ co_ca_later|json_encode|raw }},
+        code_title: {{ co_ca_code_title|json_encode|raw }},
+        need_email: {{ co_ca_need_email|json_encode|raw }}
+    }{% endif %}
 };
 </script>
+<style>.checkout__suggest-item{text-transform:none}.checkout__suggest-item.is-active{background:#F4F6E8}.checkout__suggest-item small{display:block;font-size:12px;color:#6b6b6b}</style>
 <script src="catalog/view/theme/default/js/checkout-onepage.js?v={{ asset_version }}"></script>
 {{ footer }}

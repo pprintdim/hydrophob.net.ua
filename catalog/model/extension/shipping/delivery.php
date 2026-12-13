@@ -21,12 +21,19 @@ class ModelExtensionShippingDelivery extends Model {
 			$quote_data = array();
 			$options = array(
 				'novaposhta' => 'text_novaposhta',
+				'ukrposhta'  => 'text_ukrposhta',
 				'meest'      => 'text_meest',
 				'courier'    => 'text_courier',
 				'pickup'     => 'text_pickup'
 			);
 
 			foreach ($options as $code => $language_key) {
+				// магазин доставляє лише Новою Поштою (відділення / поштомат) —
+				// решту перевізників не пропонуємо навіть стоковим кроком чекауту
+				if ($code !== 'novaposhta') {
+					continue;
+				}
+
 				// перевізника можна вимкнути в його картці в адмінці
 				if ($this->config->get('shipping_delivery_' . $code . '_enabled') === '0') {
 					continue;

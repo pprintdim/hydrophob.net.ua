@@ -17,9 +17,9 @@ $_['group1_q5'] = 'Are there products not for cars?';
 $_['group1_a5'] = 'There are lines for footwear and clothing, plus water repellents for construction materials.';
 $_['group2_title'] = 'Orders and delivery';
 $_['group2_q1'] = 'How do I place an order and what about delivery?';
-$_['group2_a1'] = 'Add the product to the cart and check out on the site, or call us. We ship via Nova Poshta, Ukrposhta or Meest.';
+$_['group2_a1'] = 'Add the product to the cart and check out on the site, or call us. We ship via Nova Poshta to a branch or parcel locker on the day of the order or the next business day.';
 $_['group2_q2'] = 'What payment methods are available?';
-$_['group2_a2'] = 'Cash on delivery at Nova Poshta or bank transfer (IBAN).';
+$_['group2_a2'] = 'Cash on delivery at a Nova Poshta branch or parcel locker, no prepayment.';
 $_['group2_q3'] = 'Can I exchange or return an item?';
 $_['group2_a3'] = 'Yes, within 14 days under consumer protection law, if the product is unused and the packaging is intact.';
 $_['group3_title'] = 'Usage';
@@ -45,3 +45,12 @@ $_['error_q_often'] = 'The question has already been sent — please wait';
 $_['ph_q_name'] = 'Your name';
 $_['ph_q_contact'] = 'you@example.com or +380…';
 $_['ph_q_text'] = 'Describe your question';
+
+// форма «Поставити питання»: поля, яких бракувало в en-gb (2026-12-08)
+$_['entry_q_phone']  = 'Phone';
+$_['entry_q_email']  = 'E-mail';
+$_['ph_q_phone']     = '+380 50 123 4567';
+$_['ph_q_email']     = 'you@example.com';
+$_['text_q_verify']  = 'No sign-up needed — we will reply by email or call you back.';
+$_['error_q_phone']  = 'Enter a valid phone number';
+$_['error_q_email']  = 'Enter a valid email address';

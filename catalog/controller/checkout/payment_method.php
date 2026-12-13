@@ -162,6 +162,9 @@ class ControllerCheckoutPaymentMethod extends Controller {
 			$json['error']['warning'] = $this->language->get('error_payment');
 		} elseif (!isset($this->session->data['payment_methods'][$this->request->post['payment_method']])) {
 			$json['error']['warning'] = $this->language->get('error_payment');
+		} elseif ($this->request->post['payment_method'] !== 'cod') {
+			// магазин приймає лише оплату при отриманні — навіть через стокові кроки
+			$json['error']['warning'] = $this->language->get('error_field_payment_cod');
 		}
 
 		if ($this->config->get('config_checkout_id')) {

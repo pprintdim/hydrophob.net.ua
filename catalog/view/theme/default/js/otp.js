@@ -245,7 +245,7 @@
 
         confirmBtn.disabled = true;
 
-        post('common/user_popup/verifyCode', Object.assign({}, ctx.data, { code: code() })).then(function (json) {
+        post(ctx.verifyRoute || 'common/user_popup/verifyCode', Object.assign({}, ctx.data, { code: code() })).then(function (json) {
             confirmBtn.disabled = false;
 
             var err = firstError(json);
@@ -254,6 +254,15 @@
                 cells.forEach(function (c) { c.value = ''; });
                 syncConfirm();
                 cells[0].focus();
+                return;
+            }
+
+            // код прийнято, але треба вибрати дані з розбіжних варіантів
+            // (чекаут: account/checkout_auth) — віддаємо керування колбеку
+            if (json && json.choose && ctx.onChoose) {
+                var choose = ctx.onChoose;
+                closeModal();
+                choose(json);
                 return;
             }
 
@@ -285,7 +294,7 @@
     resendBtn.addEventListener('click', function () {
         if (!ctx) return;
         resendBtn.hidden = true;
-        post('common/user_popup/sendCode', ctx.data).then(function (json) {
+        post(ctx.sendRoute || 'common/user_popup/sendCode', ctx.data).then(function (json) {
             var err = firstError(json);
             if (err) { showError(err); resendBtn.hidden = false; return; }
             clearError();
@@ -296,13 +305,28 @@
         });
     });
 
-    /* --- програмний запуск (чекаут): sendCode → модалка → колбек після логіну --- */
-    window.hpOtpStart = function (payload, onDone) {
-        return post('common/user_popup/sendCode', payload).then(function (json) {
+    /* --- програмний запуск (чекаут): sendCode → модалка → колбек після логіну ---
+       opts (необовʼязково): sendRoute / verifyRoute — інший бекенд коду
+       (account/checkout_auth), onChoose(json) — крок вибору даних після коду. */
+    window.hpOtpStart = function (payload, onDone, opts) {
+        opts = opts || {};
+
+        var sendRoute = opts.sendRoute || 'common/user_popup/sendCode';
+
+        return post(sendRoute, payload).then(function (json) {
             if (json && json.error) return json;
 
-            ctx = { type: payload.type, email: payload.email, data: payload, onDone: onDone };
-            if (mailEl) mailEl.textContent = payload.email;
+            ctx = {
+                type: payload.type,
+                email: payload.email,
+                data: payload,
+                onDone: onDone,
+                onChoose: opts.onChoose || null,
+                sendRoute: sendRoute,
+                verifyRoute: opts.verifyRoute || ''
+            };
+            // адресу, знайдену в замовленнях, сервер віддає лише замаскованою
+            if (mailEl) mailEl.textContent = (json && typeof json.email === 'string' && json.email) ? json.email : (payload.email || '');
             if (payload.title && titleEl) titleEl.textContent = payload.title;
             openModal();
             startTimer();

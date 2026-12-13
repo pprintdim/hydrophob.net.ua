@@ -39,3 +39,8 @@ $_['error_required']           = '%s required!';
 $_['error_product']            = 'Warning: There are no products in your cart!';
 $_['error_recurring_required'] = 'Please select a payment recurring!';
 $_['text_empty_hint'] = 'Pick a product in the catalogue — we will help you choose the right one.';
+
+// perks under the cart: Nova Poshta only, cash on delivery only (2026-12-13)
+$_['text_perk_delivery'] = 'Nova Poshta delivery to a branch or parcel locker';
+$_['text_perk_payment']  = 'Cash on delivery, no prepayment';
+$_['text_perk_return']   = 'Exchange and return within 14 days';
