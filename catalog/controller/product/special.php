@@ -78,6 +78,16 @@ class ControllerProductSpecial extends Controller {
 
 		$product_total = $this->model_catalog_product->getTotalProductSpecials();
 
+		// Поки акцій нема, сторінка показує загальний список і дублює головну —
+		// закриваємо від індексації (посилання лишаються робочими).
+		if (!$product_total) {
+			$this->registry->set('seo_meta_robots', 'noindex, follow');
+
+			if (!headers_sent()) {
+				header('X-Robots-Tag: noindex, follow', true);
+			}
+		}
+
 		$results = $this->model_catalog_product->getProductSpecials($filter_data);
 
 		foreach ($results as $result) {

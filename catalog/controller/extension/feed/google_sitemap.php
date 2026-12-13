@@ -431,7 +431,16 @@ class ControllerExtensionFeedGoogleSitemap extends Controller {
 		// головна та роутові сторінки з власним контентом
 		$output .= $this->entry($this->url->link('common/home'), 'daily', '1.0');
 
-		foreach (array('information/contact', 'information/faq', 'information/reviews', 'product/special') as $route) {
+		$routes = array('information/contact', 'information/faq', 'information/reviews');
+
+		// «Акції» — лише коли є акційні товари, інакше сторінка під noindex
+		$this->load->model('catalog/product');
+
+		if ($this->model_catalog_product->getTotalProductSpecials()) {
+			$routes[] = 'product/special';
+		}
+
+		foreach ($routes as $route) {
 			$output .= $this->entry($this->url->link($route), 'weekly', '0.8');
 		}
 
