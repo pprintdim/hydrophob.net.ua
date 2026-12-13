@@ -226,10 +226,14 @@
             {% endif %}
         </form>
 
-        {{ content_bottom }}</div>
+        </div>
         {{ column_right }}</div>
     </div>
 </section>
+
+{# модулі низу сторінки мають власний .container, тому живуть поза
+   контентною колонкою — інакше вкладений контейнер вилазить за її межі #}
+{{ content_bottom }}
 </main>
 <script type="text/javascript"><!--
 // Sort the custom fields

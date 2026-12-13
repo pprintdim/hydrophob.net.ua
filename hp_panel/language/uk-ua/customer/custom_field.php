@@ -20,9 +20,12 @@ $_['text_datetime'] = 'Дата &amp; Час';
 $_['text_time'] = 'Час';
 $_['text_account'] = 'Запис';
 $_['text_address'] = 'Адреса';
+$_['text_affiliate']       = 'Партнерський';
 $_['text_regex'] = 'Регулярний вираз';
 
 // Column
+$_['text_custom_field']    = 'Додаткове поле';
+$_['text_value']           = 'Значення додаткового поля';
 $_['column_name'] = 'Назва поля';
 $_['column_location'] = 'Розташування';
 $_['column_type'] = 'Тип';

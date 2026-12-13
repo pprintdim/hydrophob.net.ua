@@ -24,3 +24,17 @@ deploy.sh
 # звіти PageSpeed/Lighthouse — робочі файли, на сайті не потрібні
 /pagespeed/
 .claude/
+
+# Робочі матеріали й секрети
+materials/
+handoff.md
+*.log
+.env
+api/storage/
+/html/
+/openCart3/
+system/storage/
+/video
+*.bak-*
+*.lock
+.*.mp4.*

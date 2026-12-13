@@ -1,5 +1,6 @@
 <?php
 // Text
+$_['text_customer_online']      = 'Клієнти онлайн';
 $_['text_customer_approval']    = 'Затвердження клєнтів';
 $_['text_marketplace']          = 'Магазин модулів';
 $_['text_seo_url']              = 'SEO URL';
@@ -114,8 +115,7 @@ $_['text_blog_article']                = 'Статьи блога';
 $_['text_blog_category']               = 'Категории блога';
 $_['text_blog_review']                 = 'Отзывы блога';
 $_['text_blog_setting']                = 'Настройки блога';
-$_['text_complete_status']             = 'Завершенных заказов'; 
-$_['text_processing_status']           = 'Заказов в процессе'; 
-$_['text_other_status']                = 'Другие заказы'; 
 $_['text_lead'] = 'Заявки з форм';
 $_['text_seo_meta'] = 'СЕО-мета (шаблони)';
+
+$_['text_welcome']           = 'Вітальний тизер';

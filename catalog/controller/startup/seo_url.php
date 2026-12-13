@@ -26,6 +26,10 @@ class ControllerStartupSeoUrl extends Controller {
 		// інакше кожна сторінка мала б два робочі URL
 		$this->redirectLegacyLanguage();
 
+		// /katalog/ і /katalog — один і той самий контент: слеш у кінці
+		// віддаємо 301-м на адресу без нього (корінь мови /ru/ лишається)
+		$this->redirectTrailingSlash();
+
 		// Мову диктує адреса: /ru/... — російська, решта — українська.
 		// Раніше вона трималась у сесії, тож той самий URL віддавав різний
 		// контент різним відвідувачам, а Google бачив лише один варіант.
@@ -155,6 +159,43 @@ class ControllerStartupSeoUrl extends Controller {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Слеш у кінці ЧПУ-адреси → 301 на адресу без нього. Лише GET без ajax;
+	 * кореневі адреси мов (/ru/) не чіпаємо — вони канонічні зі слешем.
+	 */
+	private function redirectTrailingSlash() {
+		if (!isset($this->request->server['REQUEST_METHOD']) || $this->request->server['REQUEST_METHOD'] !== 'GET') {
+			return;
+		}
+
+		if (!isset($this->request->get['_route_']) || isset($this->request->get['route'])) {
+			return;
+		}
+
+		$route = (string)$this->request->get['_route_'];
+
+		if (!preg_match('~[^/]/+$~', $route)) {
+			return;
+		}
+
+		$trimmed = rtrim($route, '/');
+
+		if (preg_match('~^[a-z]{2}$~', $trimmed) || (isset($this->request->server['HTTP_X_REQUESTED_WITH']) && strtolower($this->request->server['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')) {
+			return;
+		}
+
+		$query = $this->request->get;
+		unset($query['_route_'], $query['route']);
+
+		$target = rtrim($this->config->get('config_url'), '/') . '/' . ltrim($trimmed, '/');
+
+		if ($query) {
+			$target .= '?' . http_build_query($query);
+		}
+
+		$this->response->redirect($target, 301);
 	}
 
 	/**

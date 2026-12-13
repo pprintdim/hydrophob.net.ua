@@ -1,5 +1,6 @@
 <?php
 // Text
+$_['text_affiliate'] = 'Партнёрская программа';
 $_['text_api']                  = 'API';
 $_['text_attribute']            = 'Атрибуты';
 $_['text_attribute_group']      = 'Группы атрибутов';
@@ -38,12 +39,38 @@ $_['text_menu']                 = 'Меню';
 $_['text_modification']         = 'Модификаторы';
 $_['text_manufacturer']         = 'Производители';
 $_['text_navigation']           = 'Меню';
+$_['text_blog']                 	   = 'Блог';
+$_['text_blog_article']                = 'Статьи блога';
+$_['text_blog_category']               = 'Категории блога';
+$_['text_blog_review']                 = 'Отзывы блога';
+$_['text_blog_setting']                = 'Настройки блога';
+$_['text_lead'] = 'Заявки из форм';
+$_['text_seo_meta'] = 'SEO-метаданные (шаблоны)';
 $_['text_option']               = 'Опции';
 $_['text_order']                = 'Заказы';
 $_['text_order_status']         = 'Статус заказов';
 $_['text_online']               = 'Клиенты Online';
 $_['text_product']              = 'Товары';
 $_['text_reports']              = 'Отчеты';
+$_['text_report_sale'] = 'Продажи';
+$_['text_report_sale_order'] = 'Заказы';
+$_['text_report_sale_tax'] = 'Налоги';
+$_['text_report_sale_shipping'] = 'Доставка';
+$_['text_report_sale_return'] = 'Возвраты';
+$_['text_report_sale_coupon'] = 'Купоны';
+$_['text_report_product'] = 'Товары';
+$_['text_report_product_viewed'] = 'Просмотренные';
+$_['text_report_product_purchased'] = 'Приобретённые';
+$_['text_report_customer'] = 'Клиенты';
+$_['text_report_customer_activity'] = 'Активность клиентов';
+$_['text_report_customer_search'] = 'Поисковые запросы';
+$_['text_report_customer_online'] = 'Клиенты онлайн';
+$_['text_report_customer_order'] = 'Заказы';
+$_['text_report_customer_reward'] = 'Бонусы';
+$_['text_report_customer_credit'] = 'Кредиты';
+$_['text_report_marketing'] = 'Маркетинг';
+$_['text_report_affiliate'] = 'Партнёрская программа';
+$_['text_report_affiliate_activity'] = 'Активность партнёров';
 $_['text_review']               = 'Отзывы';
 $_['text_return']               = 'Возвраты';
 $_['text_return_action']        = 'Операции возврата';
@@ -53,6 +80,7 @@ $_['text_sale']                 = 'Продажи';
 $_['text_setting']              = 'Настройки';
 $_['text_seo_url']              = 'SEO URL';
 $_['text_statistics']           = 'Статистика';
+$_['text_store'] = 'Модули';
 $_['text_stock_status']         = 'Состояние на складе';
 $_['text_system']               = 'Система';
 $_['text_tax']                  = 'Налоги';
@@ -60,6 +88,7 @@ $_['text_tax_class']            = 'Налоговый класс';
 $_['text_tax_rate']             = 'Налоговые ставки';
 $_['text_translation']          = 'Редактор перевода';
 $_['text_theme']                = 'Редактор шаблона';
+$_['text_tools'] = 'Инструменты';
 $_['text_upload']               = 'Внешние загрузки';
 $_['text_user']                 = 'Пользователь';
 $_['text_users']                = 'Пользователи';
@@ -90,3 +119,5 @@ $_['text_processing_status']    = 'Заказы в процессе';
 $_['text_other_status']         = 'Остальные заказы';
 
 
+
+$_['text_welcome']           = 'Приветственный тизер';

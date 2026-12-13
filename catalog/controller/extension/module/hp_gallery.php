@@ -19,10 +19,17 @@ class ControllerExtensionModuleHpGallery extends Controller {
 
 		$video_dir = 'catalog/view/theme/default/vid/';
 
+		$this->load->model('tool/poster');
+
 		$data['items'] = array();
 
 		if (!empty($setting['items']) && is_array($setting['items'])) {
 			foreach ($setting['items'] as $item) {
+				// SEO-тексти плитки — по одному на мову
+				$alt = $this->seo($item, 'alt', $language_id);
+				$title = $this->seo($item, 'title', $language_id);
+				$description = $this->seo($item, 'description', $language_id);
+
 				$image = '';
 
 				if (!empty($item['image'])) {
@@ -33,22 +40,49 @@ class ControllerExtensionModuleHpGallery extends Controller {
 					}
 				}
 
-				$video = !empty($item['video']) ? basename(trim($item['video'])) : '';
+				// Відео беремо або з медіатеки (catalog/...), або зі старої теки
+				// теми — щоб уже збережені записи не загубились.
+				$video = '';
+
+				if (!empty($item['video'])) {
+					$video_path = html_entity_decode(trim($item['video']), ENT_QUOTES, 'UTF-8');
+
+					if (strpos($video_path, '/') !== false && is_file(DIR_IMAGE . $video_path)) {
+						$video = 'image/' . $video_path;
+					} else {
+						// як було раніше: файл із теки теми (навіть якщо його
+						// не видно з PHP — шлях віддаємо, віддачу робить nginx)
+						$video = $video_dir . basename($video_path);
+					}
+				}
 
 				if ($video !== '') {
-					// відео: постер обов'язковий як прев'ю-плитка
+					// постер — кадр із ролика; завантажена картинка, якщо є,
+					// лишається запасним варіантом
+					$poster = $this->model_tool_poster->thumb($video, isset($item['second']) ? $item['second'] : 1, 960);
+
+					if ($poster === '') {
+						$poster = $image;
+					}
+
 					$data['items'][] = array(
 						'type'   => 'video',
-						'src'    => $video_dir . $video,
-						'thumb'  => $image,
-						'poster' => $image
+						'src'    => $video,
+						'thumb'  => $poster,
+						'poster' => $poster,
+						'alt'    => $alt,
+						'title'  => $title,
+						'description' => $description
 					);
 				} elseif ($image !== '') {
 					$data['items'][] = array(
 						'type'   => 'image',
 						'src'    => $image,
 						'thumb'  => $image,
-						'poster' => ''
+						'poster' => '',
+						'alt'    => $alt,
+						'title'  => $title,
+						'description' => $description
 					);
 				}
 			}
@@ -79,8 +113,8 @@ class ControllerExtensionModuleHpGallery extends Controller {
 			$block = array(
 				'@context'     => 'https://schema.org',
 				'@type'        => 'VideoObject',
-				'name'         => $this->model_tool_video->title($file),
-				'description'  => $this->model_tool_video->description($file),
+				'name'         => $item['title'] !== '' ? $item['title'] : $this->model_tool_video->title($file),
+				'description'  => $item['description'] !== '' ? $item['description'] : $this->model_tool_video->description($file),
 				'thumbnailUrl' => $thumb,
 				'contentUrl'   => $base . ltrim($item['src'], '/'),
 				'uploadDate'   => date('c', is_file(DIR_APPLICATION . '../' . $item['src']) ? filemtime(DIR_APPLICATION . '../' . $item['src']) : time()),
@@ -101,5 +135,21 @@ class ControllerExtensionModuleHpGallery extends Controller {
 		}
 
 		return $this->load->view('extension/module/hp_gallery', $data);
+	}
+
+	/**
+	 * Мовне значення плитки: items[i][alt][lang]. Старіші записи трапляються
+	 * у зворотному порядку — беремо будь-який із двох.
+	 */
+	private function seo($item, $key, $language_id) {
+		if (isset($item[$key][$language_id])) {
+			return trim($item[$key][$language_id]);
+		}
+
+		if (isset($item[$language_id][$key])) {
+			return trim($item[$language_id][$key]);
+		}
+
+		return '';
 	}
 }

@@ -31,7 +31,9 @@ class ControllerInformationQuestion extends Controller {
 			$json['success'] = true;
 
 			$this->response->addHeader('Content-Type: application/json');
-			$this->response->setOutput(json_encode($json));
+			// спільна форма відповіді для всіх ajax-форм групи
+			$this->load->library('group');
+			$this->response->setOutput(json_encode(Group::formJson($json)));
 
 			return;
 		}
@@ -46,11 +48,6 @@ class ControllerInformationQuestion extends Controller {
 
 		if ((utf8_strlen($email) > 96) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
 			$json['error']['email'] = $this->language->get('error_q_email');
-		}
-
-		// пошта має бути підтверджена: гість проходить код і стає покупцем
-		if (!$json && !$this->customer->isLogged()) {
-			$json['error']['email'] = $this->language->get('error_q_verify');
 		}
 
 		if (utf8_strlen($question) < 10) {
@@ -104,6 +101,8 @@ class ControllerInformationQuestion extends Controller {
 		}
 
 		$this->response->addHeader('Content-Type: application/json');
-		$this->response->setOutput(json_encode($json));
+		// спільна форма відповіді для всіх ajax-форм групи
+		$this->load->library('group');
+		$this->response->setOutput(json_encode(Group::formJson($json)));
 	}
 }

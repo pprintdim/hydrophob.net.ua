@@ -28,4 +28,3 @@ $_['text_personal_data'] = 'Personal details';
 $_['text_newsletter_toggle'] = 'Receive news and offers by e-mail';
 $_['text_saved'] = 'Saved';
 $_['button_save'] = 'Save';
-$_['text_email_change_hint'] = 'To change your e-mail, enter a new address — we will send a confirmation code.';

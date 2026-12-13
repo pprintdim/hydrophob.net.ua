@@ -12,25 +12,40 @@ class ControllerExtensionModuleHpHero extends Controller {
 
 		$video_dir = 'catalog/view/theme/default/vid/';
 
+		$this->load->model('tool/poster');
+
 		$data['slides'] = array();
 
 		if (!empty($setting['slides']) && is_array($setting['slides'])) {
 			foreach ($setting['slides'] as $slide) {
 				$title = isset($slide[$language_id]['title']) ? trim($slide[$language_id]['title']) : '';
-				$video = isset($slide['video']) ? basename(trim($slide['video'])) : '';
+				// відео або з медіатеки (шлях із текою), або з теки теми
+				$video = isset($slide['video']) ? trim(html_entity_decode($slide['video'], ENT_QUOTES, 'UTF-8')) : '';
 
 				if ($title === '' || $video === '') {
 					continue;
 				}
 
+				$src = (strpos($video, '/') !== false && is_file(DIR_IMAGE . $video)) ? 'image/' . $video : $video_dir . basename($video);
+
+				// постер: ручний з поля слайда → кадр із самого ролика на заданій
+				// секунді (ріже адмінка при збереженні, або фонова черга)
 				$poster = '';
+				$manual = isset($slide['poster_image']) ? trim(html_entity_decode($slide['poster_image'], ENT_QUOTES, 'UTF-8')) : '';
 
-				if (!empty($slide['poster'])) {
-					$poster_path = html_entity_decode($slide['poster'], ENT_QUOTES, 'UTF-8');
-
-					if (is_file(DIR_IMAGE . $poster_path)) {
-						$poster = 'image/' . $poster_path;
+				if ($manual !== '') {
+					// медіатека дає шлях відносно image/, тека теми — від кореня
+					if (strpos($manual, 'image/') !== 0 && is_file(DIR_IMAGE . $manual)) {
+						$manual = 'image/' . $manual;
 					}
+
+					if (is_file(DIR_APPLICATION . '../' . $manual)) {
+						$poster = $this->model_tool_poster->fit($manual, 1280);
+					}
+				}
+
+				if ($poster === '') {
+					$poster = $this->model_tool_poster->thumb($src, isset($slide['second']) ? $slide['second'] : 1, 1280);
 				}
 
 				$data['slides'][] = array(
@@ -40,7 +55,7 @@ class ControllerExtensionModuleHpHero extends Controller {
 					'note'     => isset($slide[$language_id]['note']) ? $slide[$language_id]['note'] : '',
 					'btn_text' => isset($slide[$language_id]['btn_text']) ? $slide[$language_id]['btn_text'] : '',
 					'btn_href' => isset($slide['btn_href']) ? $slide['btn_href'] : '',
-					'video'    => $video_dir . $video,
+					'video'    => $src,
 					'poster'   => $poster
 				);
 			}
@@ -48,6 +63,40 @@ class ControllerExtensionModuleHpHero extends Controller {
 
 		if (!$data['slides']) {
 			return '';
+		}
+
+		// schema.org VideoObject на кожен ролик: пошуковики бачать hero як відео,
+		// а не як фон. thumbnailUrl обовʼязковий — слайди без постера пропускаємо.
+		$store = $this->config->get('config_url') ?: HTTP_SERVER;
+
+		$data['schema'] = array();
+
+		foreach ($data['slides'] as $slide) {
+			if (!$slide['poster']) {
+				continue;
+			}
+
+			$description = trim(strip_tags(html_entity_decode($slide['descr'], ENT_QUOTES, 'UTF-8')));
+
+			if ($description === '') {
+				$description = trim(strip_tags(html_entity_decode($slide['note'], ENT_QUOTES, 'UTF-8')));
+			}
+
+			if ($description === '') {
+				$description = sprintf($this->language->get('text_video_description'), $slide['title']);
+			}
+
+			$file = DIR_APPLICATION . '../' . $slide['video'];
+
+			$data['schema'][] = array(
+				'@context'     => 'https://schema.org',
+				'@type'        => 'VideoObject',
+				'name'         => html_entity_decode($slide['title'], ENT_QUOTES, 'UTF-8'),
+				'description'  => $description,
+				'thumbnailUrl' => $store . $slide['poster'],
+				'contentUrl'   => $store . $slide['video'],
+				'uploadDate'   => date('c', is_file($file) ? filemtime($file) : time())
+			);
 		}
 
 		return $this->load->view('extension/module/hp_hero', $data);

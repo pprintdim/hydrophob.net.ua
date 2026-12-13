@@ -153,6 +153,14 @@ class ControllerInformationInformation extends Controller {
 
 			$data['continue'] = $this->url->link('common/home');
 
+			// 404: без canonical і з noindex (header.php читає цей прапорець)
+			$this->registry->set('seo_404', true);
+			$this->registry->set('seo_meta_robots', 'noindex, follow');
+
+			if (!headers_sent()) {
+				header('X-Robots-Tag: noindex, follow', true);
+			}
+
 			$this->response->addHeader($this->request->server['SERVER_PROTOCOL'] . ' 404 Not Found');
 
 			$data['column_left'] = $this->load->controller('common/column_left');

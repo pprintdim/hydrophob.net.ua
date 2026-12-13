@@ -97,7 +97,9 @@ class ControllerCommonUserPopup extends Controller {
 			$json['message'] = $this->language->get('error_too_often');
 
 			$this->response->addHeader('Content-Type: application/json');
-			$this->response->setOutput(json_encode($json));
+			// спільна форма відповіді для всіх ajax-форм групи
+			$this->load->library('group');
+			$this->response->setOutput(json_encode(Group::formJson($json)));
 
 			return;
 		}
@@ -134,7 +136,9 @@ class ControllerCommonUserPopup extends Controller {
 		}
 
 		$this->response->addHeader('Content-Type: application/json');
-		$this->response->setOutput(json_encode($json));
+		// спільна форма відповіді для всіх ajax-форм групи
+		$this->load->library('group');
+		$this->response->setOutput(json_encode(Group::formJson($json)));
 	}
 
 	public function verifyCode() {
@@ -216,11 +220,21 @@ class ControllerCommonUserPopup extends Controller {
 				} else {
 					$this->db->query("UPDATE " . DB_PREFIX . "customer SET email = '" . $this->db->escape($email) . "' WHERE customer_id = '" . (int)$this->customer->getId() . "'");
 
+					// нова пошта — і в спільний профіль групи, інакше сусідні
+					// магазини знатимуть людину за старою адресою
+					$this->load->library('group');
+
+					$this->group->pushProfile($this->customer->getId(), array(
+						'email'     => $email,
+						'telephone' => $this->customer->getTelephone(),
+						'firstname' => $this->customer->getFirstName(),
+						'lastname'  => $this->customer->getLastName()
+					));
+
 					unset($this->session->data['otp']);
 
 					$json['success'] = true;
 					$json['message'] = $this->language->get('text_email_changed');
-					$json['redirect'] = $this->url->link('account/account', '', true);
 				}
 			}
 
@@ -274,6 +288,8 @@ class ControllerCommonUserPopup extends Controller {
 		}
 
 		$this->response->addHeader('Content-Type: application/json');
-		$this->response->setOutput(json_encode($json));
+		// спільна форма відповіді для всіх ajax-форм групи
+		$this->load->library('group');
+		$this->response->setOutput(json_encode(Group::formJson($json)));
 	}
 }

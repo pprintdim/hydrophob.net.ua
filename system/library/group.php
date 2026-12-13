@@ -37,6 +37,29 @@ class Group {
 	 * мобільний → +380XXXXXXXXX. Не схоже на телефон — порожній рядок,
 	 * тож перевірка форми бачить «телефону немає», а не сміття.
 	 */
+	// ── Єдина форма відповіді ajax-форм групи ─────────────────────────────
+	// Контролери історично складали помилки в $json['error'] як мапу полів
+	// (+ ключ 'warning' для загальної). Тут це зводиться до того самого
+	// вигляду, що й у чекауті:
+	//   {"success":…, "message":…, "error":"<загальний текст>",
+	//    "errors":{"<поле>":"<текст>"}, "redirect":…}
+	// Старий ключ лишається читабельним для фронта: якщо мапа порожня,
+	// error просто стає рядком.
+	public static function formJson(array $json) {
+		if (isset($json['error']) && is_array($json['error'])) {
+			$errors = $json['error'];
+
+			$warning = isset($errors['warning']) ? (string)$errors['warning'] : '';
+			unset($errors['warning']);
+
+			// завжди обʼєкт у JSON, навіть порожній ({} замість [])
+			$json['errors'] = (object)$errors;
+			$json['error'] = $warning !== '' ? $warning : ($errors ? (string)reset($errors) : '');
+		}
+
+		return $json;
+	}
+
 	public static function normalizePhone($phone) {
 		$digits = preg_replace('/\D+/', '', (string)$phone);
 
@@ -117,13 +140,17 @@ class Group {
 		});
 	}
 
-	/** Профіль змінили в кабінеті — оновити в спільній базі, згоду не чіпаючи. */
+	/**
+	 * Профіль змінили в кабінеті — оновити в спільній базі, згоду не чіпаючи.
+	 * Йде на /profile, а не /link: це свідома правка людини, тож нові дані
+	 * мають затерти старі, а не «доповнити порожні».
+	 */
 	public function pushProfile($customer_id, array $customer) {
 		if (!$this->enabled()) {
 			return false;
 		}
 
-		$result = $this->request('POST', '/link', array(
+		$result = $this->request('POST', '/profile', array(
 			'customer_id' => (int)$customer_id,
 			'email'       => isset($customer['email']) ? (string)$customer['email'] : '',
 			'telephone'   => isset($customer['telephone']) ? (string)$customer['telephone'] : '',
@@ -179,6 +206,103 @@ class Group {
 		});
 	}
 
+	/**
+	 * Замовлення з інших магазинів групи, згруповані по сайтах — для вкладок
+	 * у кабінеті. Свій магазин сюди не потрапляє: його замовлення малює
+	 * стокова модель із власною пагінацією.
+	 */
+	public function ordersBySite($customer_id) {
+		$sites = array();
+
+		foreach ($this->orders($customer_id) as $order) {
+			$domain = isset($order['site_domain']) ? (string)$order['site_domain'] : '';
+
+			if ($domain === '') {
+				continue;
+			}
+
+			if (!isset($sites[$domain])) {
+				$sites[$domain] = array(
+					// key — лише для вкладок у розмітці; для звернень до CRM
+					// потрібен справжній ключ магазину, інакше перепустку
+					// в сусідній магазин видати нікому
+					'key'         => preg_replace('/[^a-z0-9]+/', '-', strtolower($domain)),
+					'site_key'    => isset($order['site_key']) ? (string)$order['site_key'] : '',
+					'name'        => isset($order['site_name']) ? $order['site_name'] : $domain,
+					'domain'      => $domain,
+					'badge_color' => (!empty($order['badge_color']) && preg_match('/^#[0-9a-f]{3,8}$/i', $order['badge_color'])) ? $order['badge_color'] : '',
+					'orders'      => array(),
+				);
+			}
+
+			$sites[$domain]['orders'][] = $order;
+		}
+
+		// найсвіжіші замовлення зверху, сайти — за кількістю замовлень
+		foreach ($sites as $domain => $site) {
+			usort($sites[$domain]['orders'], function ($a, $b) {
+				return strcmp((string)(isset($b['date_added']) ? $b['date_added'] : ''), (string)(isset($a['date_added']) ? $a['date_added'] : ''));
+			});
+
+			$sites[$domain]['total'] = count($sites[$domain]['orders']);
+		}
+
+		uasort($sites, function ($a, $b) {
+			return $b['total'] - $a['total'];
+		});
+
+		return array_values($sites);
+	}
+
+	/**
+	 * Перепустка в сусідній магазин: покупець тисне «Відкрити в магазині» і
+	 * потрапляє туди вже залогіненим, одразу на своє замовлення.
+	 * Повертає array('url' => ...) або false.
+	 */
+	public function ssoLink($customer_id, $site_key, $order_id = 0) {
+		if (!$this->enabled() || (int)$customer_id < 1 || $site_key === '') {
+			return false;
+		}
+
+		$result = $this->request('POST', '/sso/issue', array(
+			'customer_id' => (int)$customer_id,
+			'site_key'    => (string)$site_key,
+			'order_id'    => (int)$order_id ?: null
+		));
+
+		if (!is_array($result) || empty($result['data']['token']) || empty($result['data']['target']['base_url'])) {
+			return false;
+		}
+
+		$base = rtrim($result['data']['target']['base_url'], '/');
+
+		return array(
+			'url'        => $base . '/index.php?route=account/group_login&token=' . rawurlencode($result['data']['token']),
+			'expires_in' => isset($result['data']['expires_in']) ? (int)$result['data']['expires_in'] : 60
+		);
+	}
+
+	/**
+	 * Погасити перепустку на боці магазину, куди прийшов покупець.
+	 * Повертає array('customer_id' => …, 'order_id' => …) або false.
+	 */
+	public function ssoConsume($token) {
+		if (!$this->enabled() || !preg_match('/^[a-f0-9]{64}$/', (string)$token)) {
+			return false;
+		}
+
+		$result = $this->request('POST', '/sso/consume', array('token' => (string)$token));
+
+		if (!is_array($result) || empty($result['data']['customer_id'])) {
+			return false;
+		}
+
+		return array(
+			'customer_id' => (int)$result['data']['customer_id'],
+			'order_id'    => isset($result['data']['order_id']) ? (int)$result['data']['order_id'] : 0
+		);
+	}
+
 	public function addresses($customer_id) {
 		return $this->cached('addresses', $customer_id, function () use ($customer_id) {
 			$result = $this->request('GET', '/addresses?customer_id=' . (int)$customer_id);
@@ -188,8 +312,97 @@ class Group {
 	}
 
 	/**
-	 * Плашка замовлення в спільну базу: мінімум даних, без складу замовлення
-	 * (його видно за посиланням у самому магазині).
+	 * Адреси з ІНШИХ магазинів групи — для адресної книги кабінету. Свої
+	 * малює стокова модель, тож звідси вони прибрані, щоб не дублювались.
+	 * Повертає плаский список із підписом магазину на кожній адресі.
+	 */
+	public function remoteAddresses($customer_id) {
+		$rows = array();
+
+		foreach ($this->addresses($customer_id) as $address) {
+			if (!empty($address['own'])) {
+				continue;
+			}
+
+			$city = isset($address['city']) ? trim((string)$address['city']) : '';
+			$line = isset($address['address_line']) ? trim((string)$address['address_line']) : '';
+
+			if ($city === '' && $line === '') {
+				continue;
+			}
+
+			$name = trim((isset($address['firstname']) ? $address['firstname'] : '') . ' ' . (isset($address['lastname']) ? $address['lastname'] : ''));
+
+			$rows[] = array(
+				'site_key'   => isset($address['site_key']) ? (string)$address['site_key'] : '',
+				'site_name'  => isset($address['site_name']) ? (string)$address['site_name'] : '',
+				'name'       => $name,
+				'phone'      => isset($address['phone']) ? (string)$address['phone'] : '',
+				'city'       => $city,
+				'carrier'    => isset($address['carrier']) ? (string)$address['carrier'] : '',
+				'line'       => $line,
+				'postcode'   => isset($address['postcode']) ? (string)$address['postcode'] : '',
+				'is_default' => !empty($address['is_default'])
+			);
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * Адресу створили або змінили в кабінеті — одразу в спільну базу, щоб
+	 * вона з'явилась у сусідніх магазинах без очікування нічної синхронізації.
+	 */
+	public function pushAddress($customer_id, $address_id) {
+		if (!$this->enabled() || (int)$customer_id < 1 || (int)$address_id < 1) {
+			return false;
+		}
+
+		$db = $this->registry->get('db');
+
+		$query = $db->query("SELECT a.*, c.address_id AS default_address_id FROM `" . DB_PREFIX . "address` a LEFT JOIN `" . DB_PREFIX . "customer` c ON (c.customer_id = a.customer_id) WHERE a.address_id = '" . (int)$address_id . "' AND a.customer_id = '" . (int)$customer_id . "'");
+
+		if (!$query->num_rows) {
+			return false;
+		}
+
+		$row = $query->row;
+
+		$line = trim($row['address_1'] . ' ' . $row['address_2']);
+
+		$result = $this->request('POST', '/addresses', array(
+			'address_id'   => (int)$address_id,
+			'customer_id'  => (int)$customer_id,
+			'firstname'    => (string)$row['firstname'],
+			'lastname'     => (string)$row['lastname'],
+			'city'         => (string)$row['city'],
+			'carrier'      => $this->carrierOf($line),
+			'address_line' => $line,
+			'postcode'     => (string)$row['postcode'],
+			'is_default'   => ((int)$row['default_address_id'] === (int)$address_id)
+		));
+
+		$this->forget($customer_id);
+
+		return (bool)$result;
+	}
+
+	/** Адресу видалили в кабінеті — прибрати і зі спільного профілю. */
+	public function deleteAddress($customer_id, $address_id) {
+		if (!$this->enabled() || (int)$address_id < 1) {
+			return false;
+		}
+
+		$result = $this->request('DELETE', '/addresses', array('address_id' => (int)$address_id));
+
+		$this->forget($customer_id);
+
+		return (bool)$result;
+	}
+
+	/**
+	 * Плашка замовлення в спільну базу разом зі складом — щоб у кабінеті
+	 * сусіднього магазину картка розгорталась так само, як своя.
 	 */
 	public function pushOrder(array $order, $order_status_id) {
 		if (!$this->enabled() || empty($order['order_id'])) {
@@ -207,15 +420,34 @@ class Group {
 			$status = $status_query->row['name'];
 		}
 
-		$items_query = $db->query("SELECT COALESCE(SUM(quantity), 0) AS items FROM `" . DB_PREFIX . "order_product` WHERE order_id = '" . (int)$order['order_id'] . "'");
-
 		$total = isset($order['total']) ? (float)$order['total'] : 0;
 		$currency = isset($order['currency_code']) ? $order['currency_code'] : 'UAH';
+		$rate = 1;
 
 		if (isset($order['currency_value']) && (float)$order['currency_value'] > 0 && $currency != $config->get('config_currency')) {
-			$total = $total * (float)$order['currency_value'];
+			$rate = (float)$order['currency_value'];
+			$total = $total * $rate;
 		} else {
 			$currency = $config->get('config_currency') ?: 'UAH';
+		}
+
+		// Склад замовлення. `total` у order_product — це вже сума рядка
+		// (ціна × кількість), тож множимо лише на курс замовлення.
+		$products = $db->query("SELECT op.name, op.model, op.quantity, op.total, p.image FROM `" . DB_PREFIX . "order_product` op LEFT JOIN `" . DB_PREFIX . "product` p ON (p.product_id = op.product_id) WHERE op.order_id = '" . (int)$order['order_id'] . "' ORDER BY op.order_product_id LIMIT 200");
+
+		$items = array();
+		$items_count = 0;
+
+		foreach ($products->rows as $product) {
+			$items_count += (int)$product['quantity'];
+
+			$items[] = array(
+				'name'     => (string)$product['name'],
+				'model'    => (string)$product['model'],
+				'quantity' => (int)$product['quantity'],
+				'total'    => round((float)$product['total'] * $rate, 2),
+				'image'    => $this->thumbUrl($product['image'])
+			);
 		}
 
 		return (bool)$this->request('POST', '/orders', array(
@@ -230,8 +462,9 @@ class Group {
 			'currency'        => $currency,
 			'order_status_id' => (int)$order_status_id,
 			'status_name'     => $status,
-			'items_count'     => (int)$items_query->row['items'],
-			'order_url'       => $url ? $url->link('account/order/info', 'order_id=' . (int)$order['order_id'], true) : ''
+			'items_count'     => $items_count,
+			'order_url'       => $url ? $url->link('account/order/info', 'order_id=' . (int)$order['order_id'], true) : '',
+			'items'           => $items
 		));
 	}
 
@@ -298,6 +531,59 @@ class Group {
 		return $this->token !== '' && is_string($token) && hash_equals($this->token, $token);
 	}
 
+	/**
+	 * Головна картинка товару абсолютним URL — щоб сусідній магазин міг
+	 * показати її у своєму кабінеті. Тільки основне зображення: додаткові
+	 * у картці замовлення не потрібні.
+	 */
+	public function thumbUrl($image, $width = 100, $height = 100) {
+		$image = trim((string)$image);
+
+		if ($image === '' || !is_file(DIR_IMAGE . $image)) {
+			return '';
+		}
+
+		$load = $this->registry->get('load');
+
+		// стокова ресайз-модель дає готову мініатюру з абсолютним URL;
+		// якщо вона недоступна (виклик поза каталогом) — віддаємо оригінал
+		if ($load) {
+			try {
+				$load->model('tool/image');
+				$model = $this->registry->get('model_tool_image');
+
+				if ($model) {
+					return (string)$model->resize($image, (int)$width, (int)$height);
+				}
+			} catch (\Exception $e) {
+				// нижче — запасний варіант
+			}
+		}
+
+		$base = defined('HTTPS_SERVER') ? HTTPS_SERVER : (defined('HTTP_SERVER') ? HTTP_SERVER : '');
+
+		return $base ? $base . 'image/' . $image : '';
+	}
+
+	/** Перевізник за текстом адреси — той самий розбір, що й в експорті. */
+	private function carrierOf($address) {
+		$text = mb_strtolower((string)$address);
+
+		if (strpos($text, 'нова') !== false || strpos($text, 'нової') !== false || strpos($text, 'nova') !== false) {
+			return 'novaposhta';
+		}
+
+		if (strpos($text, 'укрпошт') !== false || strpos($text, 'ukrposhta') !== false) {
+			return 'ukrposhta';
+		}
+
+		if (strpos($text, 'meest') !== false || strpos($text, 'міст') !== false) {
+			return 'meest';
+		}
+
+		return null;
+	}
+
 	private function cached($kind, $customer_id, $loader) {
 		if (!$this->enabled() || (int)$customer_id < 1) {
 			return array();
@@ -335,9 +621,9 @@ class Group {
 			'Authorization: Bearer ' . $this->token
 		);
 
-		if ($method === 'POST') {
+		if ($method === 'POST' || $method === 'DELETE') {
 			$headers[] = 'Content-Type: application/json';
-			curl_setopt($ch, CURLOPT_POST, true);
+			curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
 			curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body, JSON_UNESCAPED_UNICODE));
 		}
 

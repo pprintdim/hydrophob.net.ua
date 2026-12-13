@@ -28,7 +28,8 @@
         <h3 class="panel-title"><i class="fa fa-pencil"></i> {{ text_edit }}</h3>
       </div>
       <div class="panel-body">
-        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-hp-about" class="form-horizontal">
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-hp-about" class="form-horizontal" data-hydro-tabs>
+          <div class="hydro-tab" data-tab-title="{{ tab_general|default('Основні') }}" data-tab-icon="fa-sliders">
           <div class="form-group required">
             <label class="col-sm-2 control-label" for="input-name">{{ entry_name }}</label>
             <div class="col-sm-10">
@@ -56,6 +57,9 @@
             </div>
             {% endfor %}
           </div>
+          </div>
+
+          <div class="hydro-tab" data-tab-title="{{ tab_display|default('Показ') }}" data-tab-icon="fa-eye">
 
           <div class="form-group">
             <label class="col-sm-2 control-label" for="input-status">{{ entry_status }}</label>
@@ -71,32 +75,13 @@
               </select>
             </div>
           </div>
-        </form>
+          </div>
+</form>
       </div>
     </div>
   </div>
   <script type="text/javascript"><!--
-// один глобальний перемикач мов на всю форму
-(function () {
-  var tabs = document.querySelectorAll('#language a[data-lang]');
-
-  function show(language_id) {
-    document.querySelectorAll('.js-lang').forEach(function (block) {
-      block.hidden = !block.classList.contains('js-lang-' + language_id);
-    });
-
-    tabs.forEach(function (tab) {
-      tab.parentNode.classList.toggle('active', tab.dataset.lang === language_id);
-    });
-  }
-
-  tabs.forEach(function (tab) {
-    tab.addEventListener('click', function (event) {
-      event.preventDefault();
-      show(tab.dataset.lang);
-    });
-  });
-})();
+// мовний перемикач і повторювач обслуговують спільні hydro-*.js (шапка адмінки)
 //--></script>
 </div>
 {{ footer }}

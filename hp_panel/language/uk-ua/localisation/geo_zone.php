@@ -9,6 +9,7 @@ $_['text_add'] = 'Додати';
 $_['text_edit'] = 'Редагувати';
 
 // Column
+$_['text_geo_zone']      = 'Географічні зони';
 $_['column_name'] = 'Назва географічної зони';
 $_['column_description'] = 'Опис';
 $_['column_action'] = 'Дія';

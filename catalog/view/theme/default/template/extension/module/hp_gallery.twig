@@ -3,8 +3,8 @@
     <h2 class="hm-sec__title page-name">{{ heading_title }}</h2>
     <div class="hm-gallery">
         {% for item in items %}
-        <button type="button" class="hm-gallery__item{% if loop.first %} hm-gallery__item--wide{% endif %}" data-lightbox-type="{{ item.type }}" data-lightbox-src="{{ item.src }}"{% if item.poster %} data-lightbox-poster="{{ item.poster }}"{% endif %}>
-            <img src="{{ item.thumb }}" alt="{{ text_alt }}" loading="lazy">
+        <button type="button" class="hm-gallery__item{% if loop.first %} hm-gallery__item--wide{% endif %}" data-lightbox-type="{{ item.type }}" data-lightbox-src="{{ item.src }}"{% if item.poster %} data-lightbox-poster="{{ item.poster }}"{% endif %} data-lightbox-alt="{{ item.alt|default(text_alt) }}">
+            <img src="{{ item.thumb }}" alt="{{ item.alt|default(text_alt) }}"{% if item.title %} title="{{ item.title }}"{% endif %} loading="lazy">
             {%- if item.type == 'video' -%}
             <span class="hm-gallery__play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
             {%- endif -%}
@@ -26,7 +26,8 @@
         return {
             type: el.getAttribute('data-lightbox-type'),
             src: el.getAttribute('data-lightbox-src'),
-            poster: el.getAttribute('data-lightbox-poster') || ''
+            poster: el.getAttribute('data-lightbox-poster') || '',
+            alt: el.getAttribute('data-lightbox-alt') || ''
         };
     });
     var lbIndex = 0;
@@ -55,7 +56,7 @@
         if (item.type === 'video') {
             lbBody.innerHTML = '<video src="' + item.src + '"' + (item.poster ? ' poster="' + item.poster + '"' : '') + ' controls autoplay playsinline></video>';
         } else {
-            lbBody.innerHTML = '<img src="' + item.src + '" alt="' + altText + '">';
+            lbBody.innerHTML = '<img src="' + item.src + '" alt="' + (item.alt || altText) + '">';
         }
         lbCounter.textContent = (lbIndex + 1) + ' / ' + lbItems.length;
     }

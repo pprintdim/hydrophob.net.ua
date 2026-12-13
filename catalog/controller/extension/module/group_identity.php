@@ -100,6 +100,23 @@ class ControllerExtensionModuleGroupIdentity extends Controller {
 					$currency = $this->config->get('config_currency');
 				}
 
+				// склад замовлення — щоб картка в чужому кабінеті теж
+				// розгорталась; курс уже враховано вище
+				$rate = ($total > 0 && (float)$row['total'] > 0) ? $total / (float)$row['total'] : 1;
+				$items = array();
+
+				$products = $this->db->query("SELECT op.name, op.model, op.quantity, op.total, p.image FROM `" . DB_PREFIX . "order_product` op LEFT JOIN `" . DB_PREFIX . "product` p ON (p.product_id = op.product_id) WHERE op.order_id = '" . (int)$row['order_id'] . "' ORDER BY op.order_product_id LIMIT 200");
+
+				foreach ($products->rows as $product) {
+					$items[] = array(
+						'name'     => (string)$product['name'],
+						'model'    => (string)$product['model'],
+						'quantity' => (int)$product['quantity'],
+						'total'    => round((float)$product['total'] * $rate, 2),
+						'image'    => $this->group->thumbUrl($product['image'])
+					);
+				}
+
 				$rows[] = array(
 					'order_id'        => (int)$row['order_id'],
 					'customer_id'     => (int)$row['customer_id'],
@@ -113,6 +130,7 @@ class ControllerExtensionModuleGroupIdentity extends Controller {
 					'order_status_id' => (int)$row['order_status_id'],
 					'status_name'     => (string)$row['status_name'],
 					'items_count'     => (int)$row['items'],
+					'items'           => $items,
 					'order_url'       => $this->url->link('account/order/info', 'order_id=' . (int)$row['order_id'], true)
 				);
 			}

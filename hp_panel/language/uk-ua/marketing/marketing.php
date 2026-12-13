@@ -9,6 +9,7 @@ $_['text_add'] = 'Додати';
 $_['text_edit'] = 'Редагувати';
 
 // Column
+$_['text_filter']       = 'Фільтр';
 $_['column_name'] = 'Назва Акції';
 $_['column_code'] = 'Код';
 $_['column_clicks'] = 'Переходів';

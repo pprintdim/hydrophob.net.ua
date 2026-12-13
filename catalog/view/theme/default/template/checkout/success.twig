@@ -1,8 +1,19 @@
 {{ header }}
 {% if ga_purchase %}
 <script>
+  /* GA4 purchase: рівно один раз на замовлення (перезавантаження/повернення на сторінку не дублюють) */
   window.dataLayer = window.dataLayer || [];
-  if (typeof gtag === 'function') { gtag('event', 'purchase', {{ ga_purchase|json_encode(constant('JSON_UNESCAPED_UNICODE'))|raw }}); }
+  (function () {
+    var data = {{ ga_purchase|json_encode(constant('JSON_UNESCAPED_UNICODE'))|raw }};
+    var key = 'hp_ga_purchase_' + data.transaction_id;
+
+    try { if (localStorage.getItem(key)) return; } catch (e) {}
+
+    if (typeof gtag === 'function') {
+      gtag('event', 'purchase', data);
+      try { localStorage.setItem(key, '1'); } catch (e) {}
+    }
+  })();
 </script>
 {% endif %}
 <main class="main" id="content">

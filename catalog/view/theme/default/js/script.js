@@ -321,13 +321,19 @@ if (headerMenuMobile) {
             }, 'json');
         },
         remove: function (key) {
-            $.post('index.php?route=checkout/cart/remove', 'key=' + key, function () {
+            $.post('index.php?route=checkout/cart/remove', 'key=' + key, function (json) {
+                // GA4: склад позиції сервер віддає до видалення
+                if (json && json.ga && typeof gtag === 'function') {
+                    gtag('event', 'remove_from_cart', json.ga);
+                }
+
                 var route = new URLSearchParams(location.search).get('route');
                 var text = (window.hpCartText && hpCartText.removedToast) || '';
 
                 if (route === 'checkout/cart' || route === 'checkout/checkout' || location.pathname === '/koshyk' || location.pathname === '/oformlennia') {
                     if (window.hpNotifyLater) hpNotifyLater(text, 'ok');
-                    location.reload();
+                    // даємо gtag відправити remove_from_cart до перезавантаження
+                    setTimeout(function () { location.reload(); }, json && json.ga ? 250 : 0);
                 } else {
                     refreshDrawer(false);
                     if (window.hpNotify) hpNotify(text, 'ok');
@@ -984,6 +990,94 @@ document.addEventListener('DOMContentLoaded', function () {
             items: [item]
         });
     };
+})();
+
+
+/* GA4: select_item (клік по картці), add_shipping_info / add_payment_info (чекаут).
+   Дані кошика для чекаута беремо з begin_checkout, який сторінка вже поклала в dataLayer. */
+(function () {
+    function beginCheckout() {
+        var layer = window.dataLayer || [];
+
+        for (var i = layer.length - 1; i >= 0; i--) {
+            var row = layer[i];
+
+            if (row && row[0] === 'event' && row[1] === 'begin_checkout' && row[2]) return row[2];
+        }
+
+        return null;
+    }
+
+    // select_item: клік по фото/назві картки товару в каталозі, слайдері, пошуку
+    document.addEventListener('click', function (e) {
+        if (typeof gtag !== 'function') return;
+
+        var link = e.target.closest ? e.target.closest('a.product__item-image, a.product__item-title') : null;
+
+        if (!link) return;
+
+        var card = link.closest('.product__item');
+        var add = card ? card.querySelector('[onclick*="cart.add("]') : null;
+        var match = add ? /cart\.add\('(\d+)'/.exec(add.getAttribute('onclick')) : null;
+
+        if (!match || !window.hpGaEvent) return;
+
+        var list = document.querySelector('h1');
+
+        gtag('event', 'select_item', {
+            item_list_name: list ? list.textContent.trim() : document.title,
+            items: [(function () {
+                var title = card.querySelector('.product__item-title');
+                var price = card.querySelector('.product__item-price-new') || card.querySelector('.product__item-price');
+                var item = { item_id: parseInt(match[1], 10), item_brand: 'Hydrophob' };
+
+                if (title) item.item_name = title.textContent.trim();
+                if (price) item.price = parseFloat(String(price.textContent).replace(/\s| /g, '').replace(/[^0-9.,]/g, '').replace(',', '.')) || 0;
+
+                return item;
+            })()]
+        });
+    }, true);
+
+    var sent = {};
+
+    function checkout(kind) {
+        var form = document.getElementById('checkout-form');
+        var base = beginCheckout();
+
+        if (!form || !base || typeof gtag !== 'function') return;
+
+        var field = kind === 'shipping'
+            ? form.querySelector('[name="shipping_method"]')
+            : form.querySelector('[name="payment_method"]:checked');
+        var value = field ? field.value : '';
+
+        if (!value || sent[kind] === value) return;
+
+        sent[kind] = value;
+
+        var params = { currency: base.currency, value: base.value, items: base.items };
+
+        if (kind === 'shipping') params.shipping_tier = value;
+        else params.payment_type = value;
+
+        gtag('event', kind === 'shipping' ? 'add_shipping_info' : 'add_payment_info', params);
+    }
+
+    document.addEventListener('change', function (e) {
+        var name = e.target && e.target.name;
+
+        if (name === 'shipping_method') checkout('shipping');
+        else if (name === 'payment_method') checkout('payment');
+    });
+
+    // людина дійшла до кнопки «Оформити» з типовими способами — теж фіксуємо обидва кроки
+    document.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('[data-checkout-submit]')) {
+            checkout('shipping');
+            checkout('payment');
+        }
+    }, true);
 })();
 
 

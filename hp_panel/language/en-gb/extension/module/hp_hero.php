@@ -22,3 +22,12 @@ $_['text_move_down']   = 'Move down';
 $_['error_permission'] = 'You do not have permission to modify this module!';
 $_['error_name']       = 'Module name must be between 3 and 64 characters!';
 $_['error_slide_title'] = 'Every slide needs a Ukrainian title!';
+
+// Постер відео — кадр із ролика
+$_['entry_poster_second'] = 'Кадр для постера, с';
+$_['help_poster_second'] = 'З якої секунди ролика взяти кадр. Порожньо — перша секунда.';
+$_['help_slide_second'] = 'Працює, коли у слайді відео.';
+
+// Ручний постер слайда (необовʼязково) — перекриває кадр із ролика
+$_['placeholder_poster'] = 'Постер — порожньо: кадр із ролика';
+$_['help_slide_poster']  = 'Необовʼязково. Порожньо — кадр із ролика на секунді вище, сервер ріже його сам при збереженні.';

@@ -70,14 +70,14 @@ class ModelToolImage extends Model {
 	 * мають багато білого довкола пляшки, і звичайний resize() лишав товар маленьким
 	 * посеред картки. Кеш: image/cache/<файл>-WxHfit.<ext>.
 	 */
-	public function fit($filename, $width, $height, $padding = 0.06) {
+	public function fit($filename, $width, $height, $padding = 0.06, $cover = false) {
 		if (!$filename || !is_file(DIR_IMAGE . $filename) || substr(str_replace('\\', '/', realpath(DIR_IMAGE . $filename)), 0, strlen(DIR_IMAGE)) != str_replace('\\', '/', DIR_IMAGE)) {
 			return $this->resize($filename, $width, $height);
 		}
 
 		$extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
 		$image_old = $filename;
-		$image_new = 'cache/' . utf8_substr($filename, 0, utf8_strrpos($filename, '.')) . '-' . (int)$width . 'x' . (int)$height . 'fit.' . $extension;
+		$image_new = 'cache/' . utf8_substr($filename, 0, utf8_strrpos($filename, '.')) . '-' . (int)$width . 'x' . (int)$height . ($cover ? 'cover.' : 'fit.') . $extension;
 
 		if (!is_file(DIR_IMAGE . $image_new) || (filemtime(DIR_IMAGE . $image_old) > filemtime(DIR_IMAGE . $image_new))) {
 			$info = @getimagesize(DIR_IMAGE . $image_old);
@@ -132,8 +132,22 @@ class ModelToolImage extends Model {
 			$side = (int)ceil(max($bw, $bh) * (1 + 2 * $padding));
 			$cx = $minx + $bw / 2;
 			$cy = $miny + $bh / 2;
+			// $cover (мініатюри галереї товару): кадр-фото без білого фону не
+			// вписуємо з полями, а обрізаємо квадратом по меншій стороні — як
+			// object-fit: cover. Фото на білому лишаються як у звичайному fit.
+			$bg_white = $bg['red'] > 238 && $bg['green'] > 238 && $bg['blue'] > 238;
+
+			if ($cover && !$bg_white && $side > min($wo, $ho)) {
+				$side = min($wo, $ho);
+			}
+
 			$sx = (int)round($cx - $side / 2);
 			$sy = (int)round($cy - $side / 2);
+
+			if ($cover && !$bg_white) {
+				$sx = max(0, min($wo - $side, $sx));
+				$sy = max(0, min($ho - $side, $sy));
+			}
 
 			// квадратний кадр на білому: частина, що виходить за фото, лишається білою
 			$canvas = imagecreatetruecolor($side, $side);

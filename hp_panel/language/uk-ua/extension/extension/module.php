@@ -10,6 +10,7 @@ $_['text_list'] = 'Модулі';
 
 // Column
 $_['column_name'] = 'Назва модуля';
+$_['column_status']    = 'Статус';
 $_['column_action'] = 'Дія';
 
 // Entry

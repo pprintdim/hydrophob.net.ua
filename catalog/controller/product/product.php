@@ -545,6 +545,36 @@ $data['main_category_id'] = $main_category_id;
 				$product_schema['image'] = $this->model_tool_image->resize($product_info['image'], 1200, 1200);
 			}
 
+			// до 6 фото: головне + додаткові (merchant listing бере масив)
+			$schema_images = !empty($product_schema['image']) ? array($product_schema['image']) : array();
+
+			foreach ($this->model_catalog_product->getProductImages($product_id) as $schema_image) {
+				if (count($schema_images) >= 6) {
+					break;
+				}
+
+				$schema_url = $this->model_tool_image->resize($schema_image['image'], 1200, 1200);
+
+				if ($schema_url && !in_array($schema_url, $schema_images)) {
+					$schema_images[] = $schema_url;
+				}
+			}
+
+			if (count($schema_images) > 1) {
+				$product_schema['image'] = $schema_images;
+			}
+
+			// GTIN: перше з ean/upc/jan/isbn, де 8–14 цифр
+			foreach (array('ean', 'upc', 'jan', 'isbn') as $gtin_key) {
+				$gtin = isset($product_info[$gtin_key]) ? preg_replace('/\D+/', '', (string)$product_info[$gtin_key]) : '';
+
+				if (strlen($gtin) >= 8 && strlen($gtin) <= 14) {
+					$product_schema['gtin'] = $gtin;
+
+					break;
+				}
+			}
+
 			// характеристики картки (обʼєм, тип, область) — пошуковикам як властивості
 			foreach ($data['key_specs'] as $spec) {
 				$product_schema['additionalProperty'][] = array(
@@ -829,6 +859,14 @@ $data['main_category_id'] = $main_category_id;
 			$this->document->setTitle($this->language->get('text_error'));
 
 			$data['continue'] = $this->url->link('common/home');
+
+			// 404: без canonical і з noindex (header.php читає цей прапорець)
+			$this->registry->set('seo_404', true);
+			$this->registry->set('seo_meta_robots', 'noindex, follow');
+
+			if (!headers_sent()) {
+				header('X-Robots-Tag: noindex, follow', true);
+			}
 
 			$this->response->addHeader($this->request->server['SERVER_PROTOCOL'] . ' 404 Not Found');
 

@@ -11,6 +11,7 @@ $_['text_ip']              = 'Вы можете создать список IP �
 
 // Column
 $_['column_username']      = 'API имя';
+$_['column_name'] = 'Имя API';
 $_['column_status']        = 'Статус';
 $_['column_token']         = 'Token';
 $_['column_ip']            = 'IP';
@@ -20,6 +21,7 @@ $_['column_action']        = 'Действие';
 
 // Entry
 $_['entry_username']       = 'API имя';
+$_['entry_name'] = 'Имя API';
 $_['entry_key']            = 'API ключ';
 $_['entry_status']         = 'Статус';
 $_['entry_ip']             = 'IP';
@@ -27,6 +29,7 @@ $_['entry_ip']             = 'IP';
 // Error
 $_['error_permission']     = 'У Вас нет прав для управления модулем !';
 $_['error_username']       = 'API имя должно быть от 3 до 20 символов!';
+$_['error_name'] = 'Имя API должно содержать от 3 до 20 символов!';
 $_['error_key']            = 'API ключ должен быть от 64 до 256 символов!';
 $_['error_ip']             = 'Вы должны иметь по крайней мере один IP добавленный в список разрешенных!';
 

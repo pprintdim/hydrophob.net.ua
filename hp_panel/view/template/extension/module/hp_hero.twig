@@ -22,13 +22,6 @@
     {% endif %}
     <style>
       .hp-lang-pane{padding-top:15px}
-      .hp-rep [data-repeater-row]{margin-bottom:8px}
-      .hp-rep-head{display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer}
-      .hp-rep-chev{transition:transform .2s}
-      [data-repeater-row].is-open .hp-rep-chev{transform:rotate(180deg)}
-      .hp-rep-preview{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-      .hp-rep-body{display:none;padding:10px}
-      [data-repeater-row].is-open .hp-rep-body{display:block}
       .hp-media-box{display:inline-block;position:relative;vertical-align:top;margin-right:10px}
       .hp-media-box .img-thumbnail{width:84px;height:84px;padding:2px;display:block;overflow:hidden}
       .hp-media-box img{width:100%;height:100%;object-fit:cover}
@@ -42,7 +35,8 @@
         <h3 class="panel-title"><i class="fa fa-pencil"></i> {{ text_edit }}</h3>
       </div>
       <div class="panel-body">
-        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-hp-hero" class="form-horizontal">
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-hp-hero" class="form-horizontal" data-hydro-tabs>
+          <div class="hydro-tab" data-tab-title="{{ tab_general|default('Основні') }}" data-tab-icon="fa-sliders">
           <div class="form-group required">
             <label class="col-sm-2 control-label" for="input-name">{{ entry_name }}</label>
             <div class="col-sm-10">
@@ -56,36 +50,41 @@
             <li{% if loop.first %} class="active"{% endif %}><a href="#" data-lang="{{ language.language_id }}"><img src="language/{{ language.code }}/{{ language.code }}.png" title="{{ language.name }}" /> {{ language.name }}</a></li>
             {% endfor %}
           </ul>
+          </div>
+
+          <div class="hydro-tab" data-tab-title="{{ tab_items|default('Слайди') }}" data-tab-icon="fa-list">
 
           <div class="hp-lang-pane">
             <div class="form-group">
               <label class="col-sm-2 control-label">{{ entry_slides }}</label>
-              <div class="col-sm-10 hp-rep">
+              <div class="col-sm-10 hydro-rep">
                 <div class="help-block">{{ help_slides }}</div>
                 <div data-repeater data-prefix="slides">
                   {% for slide in slides %}
-                  <div class="panel panel-default" data-repeater-row>
-                    <div class="hp-rep-head" data-repeater-toggle>
-                      <i class="fa fa-chevron-down hp-rep-chev"></i>
-                      <span class="hp-rep-preview" data-repeater-preview>{{ loop.index }}</span>
-                      <button type="button" class="btn btn-default btn-xs" data-repeater-up title="{{ text_move_up }}"><i class="fa fa-arrow-up"></i></button>
-                      <button type="button" class="btn btn-default btn-xs" data-repeater-down title="{{ text_move_down }}"><i class="fa fa-arrow-down"></i></button>
-                      <button type="button" class="btn btn-danger btn-xs" data-repeater-remove title="{{ button_remove }}"><i class="fa fa-minus-circle"></i></button>
-                    </div>
-                    <div class="hp-rep-body">
+                  <div class="hydro-rep__row" data-repeater-row>
+                  <div class="hydro-rep__head" data-repeater-toggle>
+                    <span class="hydro-rep__grip" data-repeater-grip title="{{ text_drag|default('Перетягніть, щоб змінити порядок') }}"><i class="fa fa-bars"></i></span>
+                    <i class="fa fa-chevron-down hydro-rep__chev"></i>
+                    <span class="hydro-rep__preview" data-repeater-preview>{{ loop.index }}</span>
+                    <button type="button" class="btn btn-danger btn-xs" data-repeater-remove title="{{ button_remove|default('Видалити') }}"><i class="fa fa-minus-circle"></i></button>
+                  </div>
+                  <div class="hydro-rep__body">
                       <div class="hp-row-flex">
-                        <div class="hp-media-box">
-                          <a href="" data-toggle="image" class="img-thumbnail"><img src="{{ slide.thumb }}" alt="" data-placeholder="{{ placeholder }}" /></a>
-                          <input type="hidden" name="slides[{{ loop.index0 }}][poster]" value="{{ slide.poster }}" />
-                          <span class="hp-media-play"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
-                        </div>
                         <div class="hp-field">
-                          <select name="slides[{{ loop.index0 }}][video]" class="form-control" title="{{ entry_video }}">
-                            <option value="">{{ text_select_video }}</option>
-                            {% for file in video_files %}
-                            <option value="{{ file }}"{% if slide.video == file %} selected="selected"{% endif %}>{{ file }}</option>
-                            {% endfor %}
-                          </select>
+                          <div class="input-group">
+                            <input type="text" name="slides[{{ loop.index0 }}][video]" value="{{ slide.video }}" id="input-slide-video{{ loop.index0 }}" class="form-control" placeholder="{{ entry_video }}" title="{{ entry_video }}" />
+                            <span class="input-group-btn">
+                              <button type="button" class="btn btn-default" data-media-pick="input-slide-video{{ loop.index0 }}" title="{{ button_choose|default('Огляд') }}"><i class="fa fa-folder-open"></i></button>
+                            </span>
+                          </div>
+                          <input type="text" name="slides[{{ loop.index0 }}][second]" value="{{ slide.second }}" class="form-control" placeholder="{{ entry_poster_second|default('Кадр для постера, с') }}" title="{{ help_poster_second|default('Постер ріжеться з ролика на цій секунді') }}" />
+                          <div class="input-group">
+                            <input type="text" name="slides[{{ loop.index0 }}][poster_image]" value="{{ slide.poster_image }}" id="input-slide-poster{{ loop.index0 }}" class="form-control" placeholder="{{ placeholder_poster|default('Постер — порожньо: кадр із ролика') }}" title="{{ help_slide_poster|default('Необовʼязково. Порожньо — кадр із ролика, сервер ріже його сам при збереженні.') }}" />
+                            <span class="input-group-btn">
+                              <button type="button" class="btn btn-default" data-media-pick="input-slide-poster{{ loop.index0 }}" title="{{ button_choose|default('Огляд') }}"><i class="fa fa-folder-open"></i></button>
+                            </span>
+                          </div>
+                          {% if slide_previews[loop.index0] is defined and slide_previews[loop.index0] %}<img src="{{ slide_previews[loop.index0] }}" alt="" style="display:block;max-width:200px;height:auto;border-radius:4px">{% endif %}
                           <select name="slides[{{ loop.index0 }}][h]" class="form-control" title="{{ entry_h }}">
                             <option value="h2"{% if slide.h != 'h1' %} selected="selected"{% endif %}>{{ text_h2 }}</option>
                             <option value="h1"{% if slide.h == 'h1' %} selected="selected"{% endif %}>{{ text_h1 }}</option>
@@ -102,35 +101,37 @@
                         <input type="text" name="slides[{{ slide_index }}][{{ language.language_id }}][btn_text]" value="{{ slide[language.language_id] ? slide[language.language_id].btn_text }}" class="form-control" placeholder="{{ entry_btn_text }}" />
                       </div>
                       {% endfor %}
-                    </div>
+                    
                   </div>
+                </div>
                   {% endfor %}
                 </div>
-                <button type="button" class="btn btn-primary" data-repeater-add><i class="fa fa-plus-circle"></i> {{ button_add }}</button>
+                <button type="button" class="btn btn-primary hydro-rep__add" data-repeater-add><i class="fa fa-plus-circle"></i> {{ button_add|default(entry_add|default('Додати')) }}</button>
 
                 <template data-repeater-template>
-                  <div class="panel panel-default is-open" data-repeater-row>
-                    <div class="hp-rep-head" data-repeater-toggle>
-                      <i class="fa fa-chevron-down hp-rep-chev"></i>
-                      <span class="hp-rep-preview" data-repeater-preview></span>
-                      <button type="button" class="btn btn-default btn-xs" data-repeater-up title="{{ text_move_up }}"><i class="fa fa-arrow-up"></i></button>
-                      <button type="button" class="btn btn-default btn-xs" data-repeater-down title="{{ text_move_down }}"><i class="fa fa-arrow-down"></i></button>
-                      <button type="button" class="btn btn-danger btn-xs" data-repeater-remove title="{{ button_remove }}"><i class="fa fa-minus-circle"></i></button>
-                    </div>
-                    <div class="hp-rep-body">
+                  <div class="hydro-rep__row is-open" data-repeater-row>
+                  <div class="hydro-rep__head" data-repeater-toggle>
+                    <span class="hydro-rep__grip" data-repeater-grip title="{{ text_drag|default('Перетягніть, щоб змінити порядок') }}"><i class="fa fa-bars"></i></span>
+                    <i class="fa fa-chevron-down hydro-rep__chev"></i>
+                    <span class="hydro-rep__preview" data-repeater-preview></span>
+                    <button type="button" class="btn btn-danger btn-xs" data-repeater-remove title="{{ button_remove|default('Видалити') }}"><i class="fa fa-minus-circle"></i></button>
+                  </div>
+                  <div class="hydro-rep__body">
                       <div class="hp-row-flex">
-                        <div class="hp-media-box">
-                          <a href="" data-toggle="image" class="img-thumbnail"><img src="{{ placeholder }}" alt="" data-placeholder="{{ placeholder }}" /></a>
-                          <input type="hidden" name="slides[__index__][poster]" value="" />
-                          <span class="hp-media-play"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
-                        </div>
                         <div class="hp-field">
-                          <select name="slides[__index__][video]" class="form-control" title="{{ entry_video }}">
-                            <option value="">{{ text_select_video }}</option>
-                            {% for file in video_files %}
-                            <option value="{{ file }}">{{ file }}</option>
-                            {% endfor %}
-                          </select>
+                          <div class="input-group">
+                            <input type="text" name="slides[__index__][video]" value="" id="input-slide-video__index__" class="form-control" placeholder="{{ entry_video }}" title="{{ entry_video }}" />
+                            <span class="input-group-btn">
+                              <button type="button" class="btn btn-default" data-media-pick="input-slide-video__index__" title="{{ button_choose|default('Огляд') }}"><i class="fa fa-folder-open"></i></button>
+                            </span>
+                          </div>
+                          <input type="text" name="slides[__index__][second]" value="" class="form-control" placeholder="{{ entry_poster_second|default('Кадр для постера, с') }}" title="{{ help_poster_second|default('Постер ріжеться з ролика на цій секунді') }}" />
+                          <div class="input-group">
+                            <input type="text" name="slides[__index__][poster_image]" value="" id="input-slide-poster__index__" class="form-control" placeholder="{{ placeholder_poster|default('Постер — порожньо: кадр із ролика') }}" title="{{ help_slide_poster|default('Необовʼязково. Порожньо — кадр із ролика, сервер ріже його сам при збереженні.') }}" />
+                            <span class="input-group-btn">
+                              <button type="button" class="btn btn-default" data-media-pick="input-slide-poster__index__" title="{{ button_choose|default('Огляд') }}"><i class="fa fa-folder-open"></i></button>
+                            </span>
+                          </div>
                           <select name="slides[__index__][h]" class="form-control" title="{{ entry_h }}">
                             <option value="h2" selected="selected">{{ text_h2 }}</option>
                             <option value="h1">{{ text_h1 }}</option>
@@ -146,12 +147,16 @@
                         <input type="text" name="slides[__index__][{{ language.language_id }}][btn_text]" value="" class="form-control" placeholder="{{ entry_btn_text }}" />
                       </div>
                       {% endfor %}
-                    </div>
+                    
                   </div>
+                </div>
                 </template>
               </div>
             </div>
           </div>
+          </div>
+
+          <div class="hydro-tab" data-tab-title="{{ tab_display|default('Показ') }}" data-tab-icon="fa-eye">
 
           <div class="form-group">
             <label class="col-sm-2 control-label" for="input-status">{{ entry_status }}</label>
@@ -167,101 +172,40 @@
               </select>
             </div>
           </div>
-        </form>
+          </div>
+</form>
       </div>
     </div>
   </div>
   <script type="text/javascript"><!--
-// один глобальний перемикач мов на всю форму (разом із рядами репітера)
-(function () {
-  var tabs = document.querySelectorAll('#language a[data-lang]');
+// мовний перемикач і повторювач обслуговують спільні hydro-*.js (шапка адмінки)
 
-  function show(language_id) {
-    document.querySelectorAll('.js-lang').forEach(function (block) {
-      block.hidden = !block.classList.contains('js-lang-' + language_id);
-    });
 
-    tabs.forEach(function (tab) {
-      tab.parentNode.classList.toggle('active', tab.dataset.lang === language_id);
-    });
-  }
-
-  tabs.forEach(function (tab) {
-    tab.addEventListener('click', function (event) {
-      event.preventDefault();
-      show(tab.dataset.lang);
-    });
-  });
-
-  window.hpActiveLanguage = function () {
-    var active = document.querySelector('#language li.active a[data-lang]');
-
-    return active ? active.dataset.lang : null;
-  };
-})();
-
-// репітер: акордеон-картки (згорнуті), шеврон + укр-прев'ю + видалення
-(function () {
-  var list = document.querySelector('[data-repeater]');
-  var template = document.querySelector('[data-repeater-template]');
-  if (!list || !template) return;
-
-  var prefix = list.dataset.prefix || 'items';
-
-  function syncPreview(row, index) {
-    var preview = row.querySelector('[data-repeater-preview]');
-    var source = row.querySelector('[data-preview]');
-    if (preview) preview.textContent = (index + 1) + '. ' + (source && source.value ? source.value : '');
-  }
-
-  function renumber() {
-    list.querySelectorAll('[data-repeater-row]').forEach(function (row, index) {
-      row.querySelectorAll('[name]').forEach(function (field) {
-        field.name = field.name.replace(new RegExp('^' + prefix + '\\[[^\\]]*\\]'), prefix + '[' + index + ']');
-      });
-      // менеджеру зображень потрібні id на <a> (thumb) і hidden input (target)
-      row.querySelectorAll('.hp-media-box').forEach(function (box, mi) {
-        var link = box.querySelector('a[data-toggle="image"]');
-        var input = box.querySelector('input[type="hidden"]');
-        if (link) link.id = prefix + '-thumb-' + index + '-' + mi;
-        if (input) input.id = prefix + '-input-' + index + '-' + mi;
-      });
-      syncPreview(row, index);
-    });
-  }
-
-  renumber();
-
-  list.addEventListener('input', function (event) {
-    if (event.target.hasAttribute('data-preview')) renumber();
-  });
-
-  document.querySelector('[data-repeater-add]').addEventListener('click', function () {
-    list.insertAdjacentHTML('beforeend', template.innerHTML);
-    renumber();
-
-    var language_id = window.hpActiveLanguage();
-
-    if (language_id) {
-      list.lastElementChild.querySelectorAll('.js-lang').forEach(function (block) {
-        block.hidden = !block.classList.contains('js-lang-' + language_id);
-      });
-    }
-  });
-
-  list.addEventListener('click', function (event) {
-    var row = event.target.closest('[data-repeater-row]');
-    if (!row) return;
-
-    if (event.target.closest('[data-repeater-remove]')) row.remove();
-    else if (event.target.closest('[data-repeater-up]') && row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling);
-    else if (event.target.closest('[data-repeater-down]') && row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling, row);
-    else if (event.target.closest('[data-repeater-toggle]') && !event.target.closest('button') && !event.target.closest('a')) { row.classList.toggle('is-open'); return; }
-    else return;
-
-    renumber();
-  });
-})();
 //--></script>
 </div>
+
+<script>
+// Унікальні цілі медіаменеджера незалежно від порядку та видалення рядків.
+(function () {
+  var mediaId = 0;
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a[data-toggle="image"], a[data-toggle="video"]');
+    if (!link || !link.closest('[data-repeater-row]')) return;
+    var box = link.closest('.hp-media-box, .media-tile, .delivery-icon-tile');
+    if (!box) return;
+    var image = box.querySelector('a[data-toggle="image"]');
+    var poster = box.querySelector('input[type="hidden"]:not([data-role="video"])');
+    var video = box.querySelector('input[data-role="video"]');
+    var play = box.querySelector('a[data-toggle="video"]');
+    var id = 'hydro-media-' + (++mediaId);
+    if (image) image.id = id + '-thumb';
+    if (poster) poster.id = id + '-poster';
+    if (video && play) {
+      video.id = id + '-video';
+      play.setAttribute('data-video-input', video.id);
+      $(play).data('video-input', video.id);
+    }
+  }, true);
+})();
+</script>
 {{ footer }}

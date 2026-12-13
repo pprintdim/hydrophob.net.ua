@@ -24,3 +24,6 @@ $_['entry_sort_order']     = 'Sort Order';
 $_['error_permission']     = 'Warning: You do not have permission to modify WayForPay!';
 $_['error_merchant']       = 'Merchant Account required!';
 $_['error_secretkey']      = 'Secret Key required!';
+
+$_['entry_pending_status'] = 'Статус до оплати';
+$_['help_pending_status'] = 'Ставиться одразу після оформлення, поки оплата не підтверджена.';

@@ -66,6 +66,11 @@ document.addEventListener('click', function(e) {
                 qtySpan.textContent = json.products[cart_id].quantity;
                 item.querySelector('.busket__item-price').textContent = json.products[cart_id].total;
 
+                // Ціна за штуку потрібна лише коли товарів більше одного —
+                // інакше вона просто дублює суму рядка.
+                var unit = item.querySelector('.busket__item-unit');
+                if (unit) unit.classList.toggle('is-hidden', json.products[cart_id].quantity <= 1);
+
                 // Обновляем totals
 json.totals.forEach(function(total, i) {
     var el = document.querySelector('#total_value_' + (i + 1));

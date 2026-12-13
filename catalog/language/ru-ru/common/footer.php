@@ -22,6 +22,7 @@ if (isset($_SERVER['REQUEST_URI']) && in_array(trim($_SERVER['REQUEST_URI'], '/'
 $_['otp_need_email'] = 'Укажите e-mail, чтобы получить код';
 $_['text_for_customers'] = 'Покупателям';
 $_['text_on_map'] = 'Мы на карте';
+$_['text_open_hours'] = 'График работы';
 $_['text_in_cart'] = 'В корзине';
 $_['text_review_title'] = 'Оставить отзыв';
 $_['text_review_product'] = 'Товар';
@@ -36,6 +37,8 @@ $_['text_review_phone'] = 'Номер телефона';
 $_['text_review_email'] = 'E-mail';
 $_['text_wish_added'] = 'Добавлено в избранное';
 $_['text_wish_removed'] = 'Убрано из избранного';
+$_['text_removed_toast'] = 'Товар удалён из корзины';
+$_['text_updated_toast'] = 'Корзина обновлена';
 $_['text_added_toast'] = 'Товар добавлен в корзину';
 
 // единый попап успеха

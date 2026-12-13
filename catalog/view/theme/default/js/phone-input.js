@@ -62,6 +62,7 @@
 
         input._iti = window.intlTelInput(input, {
             initialCountry: 'ua',
+            i18n: ({ ru: { searchPlaceholder: 'Поиск страны', zeroSearchResults: 'Ничего не найдено' }, en: { searchPlaceholder: 'Search country', zeroSearchResults: 'No results found' } })[(document.documentElement.lang || '').slice(0, 2)] || { searchPlaceholder: 'Пошук країни', zeroSearchResults: 'Нічого не знайдено' },
             // Україна першою в списку: інакше зверху стоїть Afghanistan
             // і випадковий Enter у пошуку країн обирає саме його
             countryOrder: ['ua', 'pl', 'de', 'cz', 'us', 'gb'],

@@ -20,6 +20,8 @@ $_['text_datetime'] = 'Дата й час';
 $_['text_time'] = 'Час';
 
 // Column
+$_['text_option']        = 'Параметр';
+$_['text_value']         = 'Значення';
 $_['column_name'] = 'Параметр';
 $_['column_sort_order'] = 'Порядок сортування';
 $_['column_action'] = 'Дія';

@@ -3,6 +3,7 @@
 $_['heading_title'] = 'Адміністрування';
 
 // Text
+$_['text_profile']       = 'Ваш профіль';
 $_['text_order'] = 'Замовлення';
 $_['text_processing_status'] = 'Статуси замовлень';
 $_['text_complete_status'] = 'Завершено';

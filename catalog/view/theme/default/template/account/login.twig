@@ -70,9 +70,13 @@
             <p class="account__hint">{{ otp_no_account }} <a href="{{ register }}">{{ otp_register_link }}</a></p>
         </div>
 
-        {{ content_bottom }}</div>
+        </div>
         {{ column_right }}</div>
     </div>
 </section>
+
+{# модулі низу сторінки мають власний .container, тому живуть поза
+   контентною колонкою — інакше вкладений контейнер вилазить за її межі #}
+{{ content_bottom }}
 </main>
 {{ footer }}

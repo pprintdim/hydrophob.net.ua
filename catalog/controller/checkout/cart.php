@@ -456,6 +456,29 @@ class ControllerCheckoutCart extends Controller {
 
 		// Remove
 		if (isset($this->request->post['key'])) {
+			// GA4 remove_from_cart: склад позиції беремо ДО видалення
+			$ga_currency = isset($this->session->data['currency']) ? $this->session->data['currency'] : $this->config->get('config_currency');
+
+			foreach ($this->cart->getProducts() as $ga_product) {
+				if ((string)$ga_product['cart_id'] === (string)$this->request->post['key']) {
+					$ga_price = round((float)$this->currency->convert($ga_product['price'], $this->config->get('config_currency'), $ga_currency), 2);
+
+					$json['ga'] = array(
+						'currency' => $ga_currency,
+						'value'    => round($ga_price * (int)$ga_product['quantity'], 2),
+						'items'    => array(array(
+							'item_id'    => (int)$ga_product['product_id'],
+							'item_name'  => html_entity_decode($ga_product['name'], ENT_QUOTES, 'UTF-8'),
+							'item_brand' => 'Hydrophob',
+							'price'      => $ga_price,
+							'quantity'   => (int)$ga_product['quantity']
+						))
+					);
+
+					break;
+				}
+			}
+
 			$this->cart->remove($this->request->post['key']);
 
 			unset($this->session->data['vouchers'][$this->request->post['key']]);

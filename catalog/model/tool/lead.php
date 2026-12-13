@@ -36,11 +36,13 @@ class ModelToolLead extends Model {
 		$mail->send();
 	}
 
-	// Mail can bounce or be missed, so every submission is also kept in the
-	// admin's own list.
+	// Лист може загубитись, тому кожна заявка лягає ще й у список адмінки.
+	// Контактів тут не тримаємо: форми доступні лише авторизованим, тож
+	// достатньо посилання на покупця — усе інше видно в його картці.
 	public function store($form, $values, $subject) {
 		$this->db->query("CREATE TABLE IF NOT EXISTS `" . DB_PREFIX . "lead` (
 			`lead_id` int(11) NOT NULL AUTO_INCREMENT,
+			`customer_id` int(11) NOT NULL DEFAULT '0',
 			`form` varchar(32) NOT NULL,
 			`subject` varchar(255) NOT NULL,
 			`name` varchar(96) NOT NULL,
@@ -53,10 +55,18 @@ class ModelToolLead extends Model {
 			`date_added` datetime NOT NULL,
 			PRIMARY KEY (`lead_id`),
 			KEY `form` (`form`),
+			KEY `customer_id` (`customer_id`),
 			KEY `date_added` (`date_added`)
-		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+		) ENGINE=InnoDB DEFAULT COLLATE=utf8mb4_general_ci");
+
+		$column = $this->db->query("SHOW COLUMNS FROM `" . DB_PREFIX . "lead` LIKE 'customer_id'");
+
+		if (!$column->num_rows) {
+			$this->db->query("ALTER TABLE `" . DB_PREFIX . "lead` ADD `customer_id` int(11) NOT NULL DEFAULT '0' AFTER `lead_id`, ADD KEY `customer_id` (`customer_id`)");
+		}
 
 		$this->db->query("INSERT INTO `" . DB_PREFIX . "lead` SET
+			`customer_id` = '" . (int)$this->customer->getId() . "',
 			`form` = '" . $this->db->escape($form) . "',
 			`subject` = '" . $this->db->escape($subject) . "',
 			`name` = '" . $this->db->escape(isset($values['name']) ? $values['name'] : '') . "',

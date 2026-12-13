@@ -111,8 +111,8 @@ $this->load->language('account/edit'); // entry_firstname/lastname/email/telepho
 				'telephone' => $telephone
 			));
 
-			$this->model_account_customer->editNewsletter(!empty($this->request->post['newsletter']) ? 1 : 0);
-
+			// підписку на новини з кабінету прибрано, тож наявне значення в
+			// базі лишаємо як є — форма його більше не надсилає
 			// оновлений профіль — у спільну базу групи (згоду не чіпаємо)
 			$this->group->pushProfile($this->customer->getId(), array('email' => $this->customer->getEmail(), 'telephone' => $telephone, 'firstname' => $firstname, 'lastname' => $lastname));
 

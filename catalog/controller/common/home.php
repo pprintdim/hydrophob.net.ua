@@ -33,7 +33,9 @@ class ControllerCommonHome extends Controller {
 		$data['welcome_overlay'] = '';
 
 		if ($welcome) {
-			$this->document->addStyle('catalog/view/theme/default/stylesheet/welcome.css');
+			// ?v= — щоб правки стилів накладки доходили без чекання кешу браузера
+			$welcome_css = 'catalog/view/theme/default/stylesheet/welcome.css';
+			$this->document->addStyle($welcome_css . '?v=' . (int)@filemtime(DIR_APPLICATION . '../' . $welcome_css));
 
 			// прогрів роликів під прелоадером накладки — у <head>, до її inline-скрипта
 			$warmup = 'catalog/view/theme/default/js/video-warmup.js';
@@ -64,16 +66,25 @@ class ControllerCommonHome extends Controller {
 		// готує tool/video_mobile з того самого ролика
 		$data['video_mobile'] = $this->welcomeAsset('welcome_video_mobile', '');
 
-		if ($data['video_mobile'] === '' && $data['video'] !== '') {
-			$this->load->model('tool/video_mobile');
+		$this->load->model('tool/video_mobile');
 
+		if ($data['video_mobile'] === '' && $data['video'] !== '') {
 			$data['video_mobile'] = $this->model_tool_video_mobile->get($data['video']);
 		}
+
+		// третій рівень — для повільного інтернету і saveData (854px, CRF 29).
+		// Якості обирає браузер (welcome_overlay.twig): high = оригінал,
+		// mid = мобільна копія, low = ця. Немає ще копії — віддаємо те, що є,
+		// а сама копія вже стоїть у фоновій черзі.
+		$data['video_low'] = $data['video'] !== '' ? $this->model_tool_video_mobile->low($data['video']) : '';
 		$data['poster'] = $this->welcomeAsset('welcome_poster', 'image/catalog/video-posters/welcome.webp');
 
 		$data['heading_title'] = $this->language->get('heading_title');
 		$data['text_eyebrow'] = $this->language->get('text_eyebrow');
 		$data['text_lead'] = $this->language->get('text_lead');
+		$data['text_skip'] = $this->language->get('text_skip');
+		$data['text_sound_off'] = $this->language->get('text_sound_off');
+		$data['text_sound_on'] = $this->language->get('text_sound_on');
 		$data['text_play'] = $this->language->get('text_play');
 		$data['prefetch'] = $this->welcomeHeroVideos('catalog/view/theme/default/image/');
 
@@ -93,37 +104,67 @@ class ControllerCommonHome extends Controller {
 	 * Якщо файлу немає на диску — повертаємо порожнє, щоб не ловити 404.
 	 */
 	/**
-	 * Відео перших екранів головної — прогріваємо їх, поки людина дивиться
-	 * тизер. Коли накладка поїде, головна вже має ролики в кеші й показує
-	 * їх без паузи.
+	 * Ролик ПЕРШОГО слайда hero головної (модуль hp_hero) — його докачуємо
+	 * повністю, поки горить прелоадер (gate накладки чекає саме його).
+	 * Ролики наступних слайдів сюди не потрапляють: hp_hero.twig створює їх
+	 * лише тоді, коли людина перемикає на свій слайд.
+	 *
+	 * Беремо hp_hero, що стоїть у макеті головної; не знайшли — перший
+	 * увімкнений hp_hero. Шлях до ролика — за тим самим правилом, що в модулі.
 	 */
 	private function welcomeHeroVideos($theme_image) {
-		$videos = array();
+		$settings = array();
 
-		$query = $this->db->query("SELECT setting FROM " . DB_PREFIX . "module WHERE code = 'hero' ORDER BY module_id ASC");
+		$home = $this->db->query("SELECT lm.code FROM " . DB_PREFIX . "layout_route lr LEFT JOIN " . DB_PREFIX . "layout_module lm ON (lm.layout_id = lr.layout_id) WHERE lr.route = 'common/home' AND lr.store_id = '" . (int)$this->config->get('config_store_id') . "' AND lm.code LIKE 'hp\\_hero.%' ORDER BY lm.position = 'content_top' DESC, lm.sort_order ASC");
 
-		foreach ($query->rows as $row) {
-			$setting = json_decode($row['setting'], true);
+		foreach ($home->rows as $row) {
+			$parts = explode('.', $row['code']);
 
-			if (!is_array($setting) || empty($setting['status'])) {
+			if (!isset($parts[1])) {
 				continue;
 			}
 
-			$videos[] = !empty($setting['video_webm']) ? $setting['video_webm'] : $theme_image . 'hero-video.webm';
-			$videos[] = !empty($setting['video_mp4']) ? $setting['video_mp4'] : $theme_image . 'hero-video.mp4';
+			$module = $this->db->query("SELECT setting FROM " . DB_PREFIX . "module WHERE module_id = '" . (int)$parts[1] . "' AND code = 'hp_hero'");
+
+			if ($module->num_rows) {
+				$settings[] = $module->row['setting'];
+			}
 		}
 
-		if (!$videos) {
-			$videos = array($theme_image . 'hero-video.webm', $theme_image . 'hero-video.mp4');
+		if (!$settings) {
+			$query = $this->db->query("SELECT setting FROM " . DB_PREFIX . "module WHERE code = 'hp_hero' ORDER BY module_id ASC");
+
+			foreach ($query->rows as $row) {
+				$settings[] = $row['setting'];
+			}
 		}
 
-		$videos = array_values(array_unique(array_map(function ($video) {
-			return html_entity_decode((string)$video, ENT_QUOTES, 'UTF-8');
-		}, $videos)));
+		$language_id = (int)$this->config->get('config_language_id');
+		$video_dir = 'catalog/view/theme/default/vid/';
 
-		return array_values(array_filter($videos, function ($video) {
-			return is_file(DIR_APPLICATION . '../' . $video);
-		}));
+		foreach ($settings as $raw) {
+			$setting = json_decode($raw, true);
+
+			if (!is_array($setting) || empty($setting['status']) || empty($setting['slides']) || !is_array($setting['slides'])) {
+				continue;
+			}
+
+			foreach ($setting['slides'] as $slide) {
+				$title = isset($slide[$language_id]['title']) ? trim($slide[$language_id]['title']) : '';
+				$video = isset($slide['video']) ? trim(html_entity_decode($slide['video'], ENT_QUOTES, 'UTF-8')) : '';
+
+				// модуль пропускає такі слайди — значить, першим він не стане
+				if ($title === '' || $video === '') {
+					continue;
+				}
+
+				$src = (strpos($video, '/') !== false && is_file(DIR_IMAGE . $video)) ? 'image/' . $video : $video_dir . basename($video);
+
+				return is_file(DIR_APPLICATION . '../' . $src) ? array($src) : array();
+			}
+		}
+
+		return array();
 	}
 
 	private function welcomeAsset($key, $fallback) {
@@ -173,25 +214,12 @@ class ControllerCommonHome extends Controller {
 			$first = $now;
 		}
 
-		if ($first === 0 || $now - $first > $month) {
+		// велком — лише при першому заході на головну (2026-12-09): без повторів і без скидання через місяць
+		if ($first === 0) {
 			$first = $now;
-			$shows = 0;
 		}
 
-		$show = false;
-
-		// частоту задає адміністратор; типові значення — ті, з якими тизер
-		// працював досі
-		$limit = (int)$this->config->get('welcome_shows') ?: 4;
-		$chance = (int)$this->config->get('welcome_chance') ?: 20;
-		$pause = $this->config->get('welcome_interval');
-		$pause = $pause === null || $pause === '' ? 6 : (int)$pause;
-
-		if ($shows === 0) {
-			$show = true;
-		} elseif ($shows < $limit && $now - $last > $pause * 3600 && mt_rand(1, 100) <= $chance) {
-			$show = true;
-		}
+		$show = ($shows === 0);
 
 		if ($show) {
 			$shows++;
@@ -199,7 +227,7 @@ class ControllerCommonHome extends Controller {
 		}
 
 		$secure = isset($this->request->server['HTTPS']) && $this->request->server['HTTPS'] && $this->request->server['HTTPS'] != 'off';
-		setcookie('hydro_welcome', $shows . '|' . $last . '|' . $first, $first + $month, '/', '', $secure, true);
+		setcookie('hydro_welcome', $shows . '|' . $last . '|' . $first, $now + 5 * 365 * 86400, '/', '', $secure, true);
 
 		return $show;
 	}

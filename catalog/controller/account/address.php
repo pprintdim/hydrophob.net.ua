@@ -48,6 +48,69 @@ class ControllerAccountAddress extends Controller {
 		$this->response->setOutput(json_encode($json));
 	}
 
+	/**
+	 * Взяти адресу з іншого магазину групи в свою книгу.
+	 *
+	 * Чужі адреси показані в тому ж списку, лише з підписом магазину; тут
+	 * покупець «привласнює» одну з них — вона копіюється локально і одразу
+	 * стає основною, далі поводиться як звичайна збережена адреса.
+	 */
+	/** Ключ для звірки «та сама адреса»: без регістру, зайвих пробілів і розділових. */
+	private function addressKey($city, $line) {
+		$text = mb_strtolower(trim((string)$city) . ' ' . trim((string)$line));
+
+		return preg_replace('/[^\p{L}\p{N}]+/u', '', $text);
+	}
+
+	public function useRemote() {
+		$this->load->language('account/address');
+
+		$json = array();
+
+		if (!$this->customer->isLogged()) {
+			$json['error'] = $this->language->get('text_login');
+		}
+
+		$index = isset($this->request->post['index']) ? (int)$this->request->post['index'] : -1;
+
+		if (!$json) {
+			$this->load->library('group');
+
+			$remote = $this->group->remoteAddresses($this->customer->getId());
+
+			if ($index < 0 || !isset($remote[$index])) {
+				$json['error'] = $this->language->get('error_remote_address');
+			}
+		}
+
+		if (!$json) {
+			$address = $remote[$index];
+
+			$country = $this->db->query("SELECT country_id FROM `" . DB_PREFIX . "country` WHERE iso_code_2 = 'UA' LIMIT 1");
+			$country_id = $country->num_rows ? (int)$country->row['country_id'] : 220;
+
+			$name = trim((string)$address['name']);
+			$space = strpos($name, ' ');
+			$firstname = $space === false ? $name : substr($name, 0, $space);
+			$lastname = $space === false ? '' : trim(substr($name, $space + 1));
+
+			$this->db->query("INSERT INTO `" . DB_PREFIX . "address` SET customer_id = '" . (int)$this->customer->getId() . "', firstname = '" . $this->db->escape($firstname) . "', lastname = '" . $this->db->escape($lastname) . "', company = '', address_1 = '" . $this->db->escape($address['line']) . "', address_2 = '', postcode = '" . $this->db->escape($address['postcode']) . "', city = '" . $this->db->escape($address['city']) . "', zone_id = '0', country_id = '" . (int)$country_id . "', custom_field = ''");
+
+			$address_id = $this->db->getLastId();
+
+			$this->db->query("UPDATE `" . DB_PREFIX . "customer` SET address_id = '" . (int)$address_id . "' WHERE customer_id = '" . (int)$this->customer->getId() . "'");
+
+			// адреса тепер своя — і в спільній базі вона теж має бути від цього магазину
+			$this->group->pushAddress($this->customer->getId(), $address_id);
+
+			$json['success'] = $this->language->get('text_remote_used');
+			$json['address_id'] = $address_id;
+		}
+
+		$this->response->addHeader('Content-Type: application/json');
+		$this->response->setOutput(json_encode($json));
+	}
+
 	public function add() {
 		if (!$this->customer->isLogged()) {
 			$this->session->data['redirect'] = $this->url->link('account/address', '', true);
@@ -63,7 +126,11 @@ class ControllerAccountAddress extends Controller {
 		$this->load->model('account/address');
 
 		if (($this->request->server['REQUEST_METHOD'] == 'POST') && $this->validateForm()) {
-			$this->model_account_address->addAddress($this->customer->getId(), $this->fill($this->request->post));
+			$address_id = $this->model_account_address->addAddress($this->customer->getId(), $this->fill($this->request->post));
+
+			// нова адреса одразу видима в сусідніх магазинах групи
+			$this->load->library('group');
+			$this->group->pushAddress($this->customer->getId(), $address_id);
 
 			$this->session->data['success'] = $this->language->get('text_add');
 
@@ -89,6 +156,9 @@ class ControllerAccountAddress extends Controller {
 
 		if (($this->request->server['REQUEST_METHOD'] == 'POST') && $this->validateForm()) {
 			$this->model_account_address->editAddress($this->request->get['address_id'], $this->fill($this->request->post));
+
+			$this->load->library('group');
+			$this->group->pushAddress($this->customer->getId(), $this->request->get['address_id']);
 
 			// Default Shipping Address
 			if (isset($this->session->data['shipping_address']['address_id']) && ($this->request->get['address_id'] == $this->session->data['shipping_address']['address_id'])) {
@@ -129,6 +199,9 @@ class ControllerAccountAddress extends Controller {
 
 		if (isset($this->request->get['address_id']) && $this->validateDelete()) {
 			$this->model_account_address->deleteAddress($this->request->get['address_id']);
+
+			$this->load->library('group');
+			$this->group->deleteAddress($this->customer->getId(), $this->request->get['address_id']);
 
 			// Default Shipping Address
 			if (isset($this->session->data['shipping_address']['address_id']) && ($this->request->get['address_id'] == $this->session->data['shipping_address']['address_id'])) {
@@ -233,6 +306,46 @@ class ControllerAccountAddress extends Controller {
 				'delete'     => $this->url->link('account/address/delete', 'address_id=' . $result['address_id'], true)
 			);
 		}
+
+		// Адреси з сусідніх магазинів ідуть у той самий список: та сама
+		// плитка, лише з підписом магазину, і її можна взяти собі.
+		$this->load->library('group');
+
+		if ($this->group->enabled()) {
+			// Якщо таку адресу вже взяли собі — показуємо тільки свою копію.
+			// Видалять її — чужа знову зʼявиться в списку сама собою.
+			$own = array();
+
+			foreach ($data['addresses'] as $mine) {
+				// теми зберігають адресу по-різному: десь окремими полями,
+				// десь одним готовим рядком — беремо те, що є
+				$city = isset($mine['city']) ? $mine['city'] : '';
+				$line = isset($mine['address_1']) ? $mine['address_1'] : (isset($mine['address']) ? strip_tags(str_replace('<br />', ' ', $mine['address'])) : '');
+
+				$own[$this->addressKey($city, $line)] = true;
+			}
+
+			foreach ($this->group->remoteAddresses($this->customer->getId()) as $index => $address) {
+				if (isset($own[$this->addressKey($address['city'], $address['line'])])) {
+					continue;
+				}
+
+				$lines = array_filter(array($address['city'], $address['line']));
+
+				$data['addresses'][] = array(
+					'address_id' => 0,
+					'remote'     => $index,
+					'site_name'  => $address['site_name'],
+					'default'    => false,
+					'city'       => $address['city'],
+					'address_1'  => $address['line'],
+					'address'    => implode('<br />', array_map('htmlspecialchars', $lines)),
+				);
+			}
+		}
+
+		$data['button_use_address'] = $this->language->get('button_use_address');
+		$data['use_remote_action'] = $this->url->link('account/address/useRemote', '', true);
 
 		$data['add'] = $this->url->link('account/address/add', '', true);
 		$data['back'] = $this->url->link('account/account', '', true);

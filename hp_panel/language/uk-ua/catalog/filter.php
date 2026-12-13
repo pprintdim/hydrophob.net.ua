@@ -9,6 +9,8 @@ $_['text_add'] = 'Додати';
 $_['text_edit'] = 'Редагувати';
 
 // Column
+$_['text_group']        = 'Група';
+$_['text_value']        = 'Значення';
 $_['column_group'] = 'Група фільтрів';
 $_['column_sort_order'] = 'Порядок сортування';
 $_['column_action'] = 'Дія';

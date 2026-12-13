@@ -30,4 +30,6 @@ $_['text_review_thanks'] = 'Thank you! Your review has been sent for moderation.
 $_['text_review_pick'] = 'Choose a product from the list';
 $_['text_wish_added'] = 'Added to wishlist';
 $_['text_wish_removed'] = 'Removed from wishlist';
+$_['text_removed_toast'] = 'Removed from cart';
+$_['text_updated_toast'] = 'Cart updated';
 $_['text_added_toast'] = 'Added to cart';

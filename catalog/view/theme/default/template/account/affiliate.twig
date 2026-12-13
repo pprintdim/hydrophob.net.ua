@@ -1,0 +1,320 @@
+{{ header }}
+<main class="main">
+<section class="account" id="account-affiliate">
+    <div class="container">
+        <nav class="account__crumbs">
+            {% for breadcrumb in breadcrumbs %}
+            <a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a>{% if not loop.last %}<span>/</span>{% endif %}
+            {% endfor %}
+        </nav>
+
+        {% if error_warning %}
+        <div class="account__notice account__notice--error">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>{{ error_warning }}</span>
+        </div>
+        {% endif %}
+
+        <div class="row">{{ column_left }}
+        {% if column_left and column_right %}
+        {% set class = 'col-sm-6' %}
+        {% elseif column_left or column_right %}
+        {% set class = 'col-sm-9' %}
+        {% else %}
+        {% set class = 'col-sm-12' %}
+        {% endif %}
+        <div id="content" class="{{ class }}">{{ content_top }}
+
+        <h1 class="account__title">{{ heading_title }}</h1>
+
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="account-affiliate-form" class="account__form">
+            <div class="account__panel account__fieldset">
+                <h2 class="account__legend">{{ text_my_affiliate }}</h2>
+                <div class="account__form-grid">
+                    <div class="account__field">
+                        <label for="input-company">{{ entry_company }}</label>
+                        <input type="text" name="company" value="{{ company }}" placeholder="{{ entry_company }}" id="input-company" />
+                    </div>
+                    <div class="account__field">
+                        <label for="input-website">{{ entry_website }}</label>
+                        <input type="text" name="website" value="{{ website }}" placeholder="{{ entry_website }}" id="input-website" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="account__panel account__fieldset">
+                <h2 class="account__legend">{{ text_payment }}</h2>
+                <div class="account__form-grid">
+                    <div class="account__field">
+                        <label for="input-tax">{{ entry_tax }}</label>
+                        <input type="text" name="tax" value="{{ tax }}" placeholder="{{ entry_tax }}" id="input-tax" />
+                    </div>
+                    <div class="account__field account__field-full">
+                        <label>{{ entry_payment }}</label>
+                        <div class="account__radio-group">
+                            <label class="account__radio">{% if payment == 'cheque' %}<input type="radio" name="payment" value="cheque" checked="checked" />{% else %}<input type="radio" name="payment" value="cheque" />{% endif %}{{ text_cheque }}</label>
+                            <label class="account__radio">{% if payment == 'paypal' %}<input type="radio" name="payment" value="paypal" checked="checked" />{% else %}<input type="radio" name="payment" value="paypal" />{% endif %}{{ text_paypal }}</label>
+                            <label class="account__radio">{% if payment == 'bank' %}<input type="radio" name="payment" value="bank" checked="checked" />{% else %}<input type="radio" name="payment" value="bank" />{% endif %}{{ text_bank }}</label>
+                        </div>
+                    </div>
+
+                    <div id="payment-cheque" class="payment account__field">
+                        <label for="input-cheque">{{ entry_cheque }}</label>
+                        <input type="text" name="cheque" value="{{ cheque }}" placeholder="{{ entry_cheque }}" id="input-cheque" />
+                        {% if error_cheque %}<div class="account__field-error">{{ error_cheque }}</div>{% endif %}
+                    </div>
+                    <div id="payment-paypal" class="payment account__field">
+                        <label for="input-paypal">{{ entry_paypal }}</label>
+                        <input type="text" name="paypal" value="{{ paypal }}" placeholder="{{ entry_paypal }}" id="input-paypal" />
+                        {% if error_paypal %}<div class="account__field-error">{{ error_paypal }}</div>{% endif %}
+                    </div>
+                    <div class="payment account__field-full" id="payment-bank" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                        <div class="account__field">
+                            <label for="input-bank-name">{{ entry_bank_name }}</label>
+                            <input type="text" name="bank_name" value="{{ bank_name }}" placeholder="{{ entry_bank_name }}" id="input-bank-name" />
+                        </div>
+                        <div class="account__field">
+                            <label for="input-bank-branch-number">{{ entry_bank_branch_number }}</label>
+                            <input type="text" name="bank_branch_number" value="{{ bank_branch_number }}" placeholder="{{ entry_bank_branch_number }}" id="input-bank-branch-number" />
+                        </div>
+                        <div class="account__field">
+                            <label for="input-bank-swift-code">{{ entry_bank_swift_code }}</label>
+                            <input type="text" name="bank_swift_code" value="{{ bank_swift_code }}" placeholder="{{ entry_bank_swift_code }}" id="input-bank-swift-code" />
+                        </div>
+                        <div class="account__field">
+                            <label for="input-bank-account-name">{{ entry_bank_account_name }}</label>
+                            <input type="text" name="bank_account_name" value="{{ bank_account_name }}" placeholder="{{ entry_bank_account_name }}" id="input-bank-account-name" />
+                            {% if error_bank_account_name %}<div class="account__field-error">{{ error_bank_account_name }}</div>{% endif %}
+                        </div>
+                        <div class="account__field">
+                            <label for="input-bank-account-number">{{ entry_bank_account_number }}</label>
+                            <input type="text" name="bank_account_number" value="{{ bank_account_number }}" placeholder="{{ entry_bank_account_number }}" id="input-bank-account-number" />
+                            {% if error_bank_account_number %}<div class="account__field-error">{{ error_bank_account_number }}</div>{% endif %}
+                        </div>
+                    </div>
+
+                    {% for custom_field in custom_fields %}
+                    {% if custom_field.location == 'affiliate' %}
+                    {% if custom_field.type == 'select' %}
+                    <div class="account__field custom-field" data-sort="{{ custom_field.sort_order }}">
+                        <label for="input-custom-field{{ custom_field.custom_field_id }}">{{ custom_field.name }}</label>
+                        <select name="custom_field[{{ custom_field.location }}][{{ custom_field.custom_field_id }}]" id="input-custom-field{{ custom_field.custom_field_id }}">
+                            <option value="">{{ text_select }}</option>
+                            {% for custom_field_value in custom_field.custom_field_value %}
+                            {% if affiliate_custom_field[custom_field.custom_field_id] and custom_field_value.custom_field_value_id == affiliate_custom_field[custom_field.custom_field_id] %}
+                            <option value="{{ custom_field_value.custom_field_value_id }}" selected="selected">{{ custom_field_value.name }}</option>
+                            {% else %}
+                            <option value="{{ custom_field_value.custom_field_value_id }}">{{ custom_field_value.name }}</option>
+                            {% endif %}
+                            {% endfor %}
+                        </select>
+                        {% if error_custom_field[custom_field.custom_field_id] %}<div class="account__field-error">{{ error_custom_field[custom_field.custom_field_id] }}</div>{% endif %}
+                    </div>
+                    {% endif %}
+                    {% if custom_field.type == 'radio' %}
+                    <div class="account__field account__field-full custom-field" data-sort="{{ custom_field.sort_order }}">
+                        <label>{{ custom_field.name }}</label>
+                        <div class="account__radio-group">
+                            {% for custom_field_value in custom_field.custom_field_value %}
+                            {% if affiliate_custom_field[custom_field.custom_field_id] and custom_field_value.custom_field_value_id == affiliate_custom_field[custom_field.custom_field_id] %}
+                            <label class="account__radio"><input type="radio" name="custom_field[{{ custom_field.location }}][{{ custom_field.custom_field_id }}]" value="{{ custom_field_value.custom_field_value_id }}" checked="checked" />{{ custom_field_value.name }}</label>
+                            {% else %}
+                            <label class="account__radio"><input type="radio" name="custom_field[{{ custom_field.location }}][{{ custom_field.custom_field_id }}]" value="{{ custom_field_value.custom_field_value_id }}" />{{ custom_field_value.name }}</label>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                        {% if error_custom_field[custom_field.custom_field_id] %}<div class="account__field-error">{{ error_custom_field[custom_field.custom_field_id] }}</div>{% endif %}
+                    </div>
+                    {% endif %}
+                    {% if custom_field.type == 'checkbox' %}
+                    <div class="account__field account__field-full custom-field" data-sort="{{ custom_field.sort_order }}">
+                        <label>{{ custom_field.name }}</label>
+                        <div class="account__checkbox-group">
+                            {% for custom_field_value in custom_field.custom_field_value %}
+                            {% if affiliate_custom_field[custom_field.custom_field_id] and custom_field_value.custom_field_value_id in affiliate_custom_field[custom_field.custom_field_id] %}
+                            <label class="account__checkbox"><input type="checkbox" name="custom_field[{{ custom_field.location }}][{{ custom_field.custom_field_id }}][]" value="{{ custom_field_value.custom_field_value_id }}" checked="checked" />{{ custom_field_value.name }}</label>
+                            {% else %}
+                            <label class="account__checkbox"><input type="checkbox" name="custom_field[{{ custom_field.location }}][{{ custom_field.custom_field_id }}][]" value="{{ custom_field_value.custom_field_value_id }}" />{{ custom_field_value.name }}</label>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                        {% if error_custom_field[custom_field.custom_field_id] %}<div class="account__field-error">{{ error_custom_field[custom_field.custom_field_id] }}</div>{% endif %}
+                    </div>
+                    {% endif %}
+                    {% if custom_field.type == 'text' %}
+                    <div class="account__field custom-field" data-sort="{{ custom_field.sort_order }}">
+                        <label for="input-custom-field{{ custom_field.custom_field_id }}">{{ custom_field.name }}</label>
+                        <input type="text" name="custom_field[{{ custom_field.location }}][{{ custom_field.custom_field_id }}]" value="{% if affiliate_custom_field[custom_field.custom_field_id] %}{{ affiliate_custom_field[custom_field.custom_field_id] }}{% else %}{{ custom_field.value }}{% endif %}" placeholder="{{ custom_field.name }}" id="input-custom-field{{ custom_field.custom_field_id }}" />
+                        {% if error_custom_field[custom_field.custom_field_id] %}<div class="account__field-error">{{ error_custom_field[custom_field.custom_field_id] }}</div>{% endif %}
+                    </div>
+                    {% endif %}
+                    {% if custom_field.type == 'textarea' %}
+                    <div class="account__field account__field-full custom-field" data-sort="{{ custom_field.sort_order }}">
+                        <label for="input-custom-field{{ custom_field.custom_field_id }}">{{ custom_field.name }}</label>
+                        <textarea name="custom_field[{{ custom_field.location }}][{{ custom_field.custom_field_id }}]" rows="5" placeholder="{{ custom_field.name }}" id="input-custom-field{{ custom_field.custom_field_id }}">{% if affiliate_custom_field[custom_field.custom_field_id] %}{{ affiliate_custom_field[custom_field.custom_field_id] }}{% else %}{{ custom_field.value }}{% endif %}</textarea>
+                        {% if error_custom_field[custom_field.custom_field_id] %}<div class="account__field-error">{{ error_custom_field[custom_field.custom_field_id] }}</div>{% endif %}
+                    </div>
+                    {% endif %}
+                    {% if custom_field.type == 'file' %}
+                    <div class="account__field custom-field" data-sort="{{ custom_field.sort_order }}">
+                        <label>{{ custom_field.name }}</label>
+                        <div class="account__upload">
+                            <button type="button" id="button-custom-field{{ custom_field.custom_field_id }}" data-loading-text="{{ text_loading }}" class="btn-2 account__upload-btn">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                {{ button_upload }}
+                            </button>
+                            <input type="hidden" name="custom_field[{{ custom_field.location }}][{{ custom_field.custom_field_id }}]" value="{% if affiliate_custom_field[custom_field.custom_field_id] %}{{ affiliate_custom_field[custom_field.custom_field_id] }}{% endif %}" />
+                        </div>
+                        {% if error_custom_field[custom_field.custom_field_id] %}<div class="account__field-error">{{ error_custom_field[custom_field.custom_field_id] }}</div>{% endif %}
+                    </div>
+                    {% endif %}
+                    {% if custom_field.type == 'date' %}
+                    <div class="account__field custom-field" data-sort="{{ custom_field.sort_order }}">
+                        <label for="input-custom-field{{ custom_field.custom_field_id }}">{{ custom_field.name }}</label>
+                        <input type="text" name="custom_field[{{ custom_field.location }}][{{ custom_field.custom_field_id }}]" value="{% if affiliate_custom_field[custom_field.custom_field_id] %}{{ affiliate_custom_field[custom_field.custom_field_id] }}{% else %}{{ custom_field.value }}{% endif %}" placeholder="{{ custom_field.name }}" data-date-format="YYYY-MM-DD" id="input-custom-field{{ custom_field.custom_field_id }}" class="date" />
+                        {% if error_custom_field[custom_field.custom_field_id] %}<div class="account__field-error">{{ error_custom_field[custom_field.custom_field_id] }}</div>{% endif %}
+                    </div>
+                    {% endif %}
+                    {% if custom_field.type == 'time' %}
+                    <div class="account__field custom-field" data-sort="{{ custom_field.sort_order }}">
+                        <label for="input-custom-field{{ custom_field.custom_field_id }}">{{ custom_field.name }}</label>
+                        <input type="text" name="custom_field[{{ custom_field.location }}][{{ custom_field.custom_field_id }}]" value="{% if affiliate_custom_field[custom_field.custom_field_id] %}{{ affiliate_custom_field[custom_field.custom_field_id] }}{% else %}{{ custom_field.value }}{% endif %}" placeholder="{{ custom_field.name }}" data-date-format="HH:mm" id="input-custom-field{{ custom_field.custom_field_id }}" class="time" />
+                        {% if error_custom_field[custom_field.custom_field_id] %}<div class="account__field-error">{{ error_custom_field[custom_field.custom_field_id] }}</div>{% endif %}
+                    </div>
+                    {% endif %}
+                    {% if custom_field.type == 'datetime' %}
+                    <div class="account__field custom-field" data-sort="{{ custom_field.sort_order }}">
+                        <label for="input-custom-field{{ custom_field.custom_field_id }}">{{ custom_field.name }}</label>
+                        <input type="text" name="custom_field[{{ custom_field.location }}][{{ custom_field.custom_field_id }}]" value="{% if affiliate_custom_field[custom_field.custom_field_id] %}{{ affiliate_custom_field[custom_field.custom_field_id] }}{% else %}{{ custom_field.value }}{% endif %}" placeholder="{{ custom_field.name }}" data-date-format="YYYY-MM-DD HH:mm" id="input-custom-field{{ custom_field.custom_field_id }}" class="datetime" />
+                        {% if error_custom_field[custom_field.custom_field_id] %}<div class="account__field-error">{{ error_custom_field[custom_field.custom_field_id] }}</div>{% endif %}
+                    </div>
+                    {% endif %}
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if text_agree %}
+            <div class="account__actions">
+                <label class="account__checkbox">
+                    {% if agree %}
+                    <input type="checkbox" name="agree" value="1" checked="checked" />
+                    {% else %}
+                    <input type="checkbox" name="agree" value="1" />
+                    {% endif %}
+                    {{ text_agree }}
+                </label>
+                <input type="submit" value="{{ button_continue }}" class="btn-2" />
+            </div>
+            {% else %}
+            <div class="account__actions" style="justify-content: flex-end;">
+                <input type="submit" value="{{ button_continue }}" class="btn-2" />
+            </div>
+            {% endif %}
+        </form>
+
+        {{ content_bottom }}</div>
+        {{ column_right }}</div>
+    </div>
+</section>
+</main>
+<script type="text/javascript"><!--
+$('input[name=\'payment\']').on('change', function() {
+    $('.payment').hide();
+
+    $('#payment-' + this.value).show();
+});
+
+$('input[name=\'payment\']:checked').trigger('change');
+//--></script>
+<script type="text/javascript"><!--
+// Sort the custom fields
+$('.account__field[data-sort]').detach().each(function() {
+	if ($(this).attr('data-sort') >= 0 && $(this).attr('data-sort') <= $('.account__field').length) {
+		$('.account__field').eq($(this).attr('data-sort')).before(this);
+	}
+
+	if ($(this).attr('data-sort') > $('.account__field').length) {
+		$('.account__field:last').after(this);
+	}
+
+	if ($(this).attr('data-sort') == $('.account__field').length) {
+		$('.account__field:last').after(this);
+	}
+
+	if ($(this).attr('data-sort') < -$('.account__field').length) {
+		$('.account__field:first').before(this);
+	}
+});
+//--></script>
+<script type="text/javascript"><!--
+$('button[id^=\'button-custom-field\']').on('click', function() {
+	var node = this;
+
+	$('#form-upload').remove();
+
+	$('body').prepend('<form enctype="multipart/form-data" id="form-upload" style="display: none;"><input type="file" name="file" /></form>');
+
+	$('#form-upload input[name=\'file\']').trigger('click');
+
+	if (typeof timer != 'undefined') {
+    	clearInterval(timer);
+	}
+
+	timer = setInterval(function() {
+		if ($('#form-upload input[name=\'file\']').val() != '') {
+			clearInterval(timer);
+
+			$.ajax({
+				url: 'index.php?route=tool/upload',
+				type: 'post',
+				dataType: 'json',
+				data: new FormData($('#form-upload')[0]),
+				cache: false,
+				contentType: false,
+				processData: false,
+				beforeSend: function() {
+					$(node).button('loading');
+				},
+				complete: function() {
+					$(node).button('reset');
+				},
+				success: function(json) {
+					$(node).parent().find('.account__field-error').remove();
+
+					if (json['error']) {
+						$(node).parent().find('input').after('<div class="account__field-error">' + json['error'] + '</div>');
+					}
+
+					if (json['success']) {
+						alert(json['success']);
+
+						$(node).parent().find('input').val(json['code']);
+					}
+				},
+				error: function(xhr, ajaxOptions, thrownError) {
+					alert(thrownError + "\r\n" + xhr.statusText + "\r\n" + xhr.responseText);
+				}
+			});
+		}
+	}, 500);
+});
+//--></script>
+<script type="text/javascript"><!--
+$('.date').datetimepicker({
+	language: '{{ datepicker }}',
+	pickTime: false
+});
+
+$('.datetime').datetimepicker({
+	language: '{{ datepicker }}',
+	pickDate: true,
+	pickTime: true
+});
+
+$('.time').datetimepicker({
+	language: '{{ datepicker }}',
+	pickDate: false
+});
+//--></script>
+{{ footer }}

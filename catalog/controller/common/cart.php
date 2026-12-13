@@ -106,7 +106,9 @@ $main_category = $this->model_catalog_product->getMainCategory($product['product
 				'price'     => $price,
 				'total'     => $total,
 				'href'      => $this->url->link('product/product', 'product_id=' . $product['product_id']),
-				'main_category' => $main_category //
+				'main_category' => $main_category, //
+				'specs'     => $this->getKeySpecs($product['product_id']),
+				'stock'     => !empty($product['stock'])
 			);
 		}
 
@@ -135,6 +137,11 @@ $main_category = $this->model_catalog_product->getMainCategory($product['product
 		$data['cart'] = $this->url->link('checkout/cart');
 		$data['checkout'] = $this->url->link('checkout/checkout', '', true);
 
+		// підписи картки товару в шухляді
+		foreach (array('text_in_stock', 'text_pre_order', 'text_sku', 'text_each') as $key) {
+			$data[$key] = $this->language->get($key);
+		}
+
 		// порожній стан шухляди кошика
 		$data['text_empty_hint'] = $this->language->get('text_empty_hint');
 		$data['button_continue'] = $this->language->get('button_continue');
@@ -145,6 +152,34 @@ $main_category = $this->model_catalog_product->getMainCategory($product['product
 
 	public function info() {
 		$this->response->setOutput($this->index());
+	}
+
+	/**
+	 * Головні характеристики товару для картки в шухляді кошика — ті самі
+	 * «Обʼєм» і «Тип засобу», що показує шапка сторінки товару. Шукаємо їх
+	 * серед атрибутів за назвою, тому працює для всіх мов одразу.
+	 */
+	private function getKeySpecs($product_id) {
+		$wanted = array(
+			$this->language->get('text_spec_volume'),
+			$this->language->get('text_spec_type')
+		);
+
+		$found = array();
+
+		foreach ($this->model_catalog_product->getProductAttributes($product_id) as $group) {
+			foreach ($group['attribute'] as $attribute) {
+				$key = array_search($attribute['name'], $wanted);
+
+				if ($key !== false && trim($attribute['text']) !== '') {
+					$found[$key] = trim($attribute['text']);
+				}
+			}
+		}
+
+		ksort($found);
+
+		return array_values($found);
 	}
 	
 public function updateQuantity() {

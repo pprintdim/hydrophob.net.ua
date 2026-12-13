@@ -7,6 +7,7 @@ class ControllerErrorNotFound extends Controller {
 		// рендериться нижче), заголовок дублює правило для ботів, які
 		// дивляться тільки хедери.
 		$this->registry->set('seo_meta_robots', 'noindex, follow');
+		$this->registry->set('seo_404', true);
 
 		if (!headers_sent()) {
 			header('X-Robots-Tag: noindex, follow', true);
@@ -43,6 +44,29 @@ class ControllerErrorNotFound extends Controller {
 		}
 
 		$data['continue'] = $this->url->link('common/home');
+
+		// пошук по каталогу з 404 — на ту саму сторінку пошуку (GET search=)
+		$data['search_action'] = html_entity_decode($this->url->link('product/search'), ENT_QUOTES, 'UTF-8');
+
+		// популярні розділи: кореневі категорії з позначкою «У головному меню» (top), до 4
+		$this->load->model('catalog/category');
+
+		$data['categories'] = array();
+
+		foreach ($this->model_catalog_category->getCategories(0) as $category) {
+			if (empty($category['top'])) {
+				continue;
+			}
+
+			$data['categories'][] = array(
+				'name' => $category['name'],
+				'href' => $this->url->link('product/category', 'path=' . $category['category_id'])
+			);
+
+			if (count($data['categories']) >= 4) {
+				break;
+			}
+		}
 
 		$data['column_left'] = $this->load->controller('common/column_left');
 		$data['column_right'] = $this->load->controller('common/column_right');

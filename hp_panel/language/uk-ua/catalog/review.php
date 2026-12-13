@@ -9,6 +9,7 @@ $_['text_add'] = 'Додати';
 $_['text_edit'] = 'Редагувати';
 
 // Column
+$_['text_filter']       = 'Фільтр';
 $_['column_product'] = 'Товар';
 $_['column_author'] = 'Автор';
 $_['column_rating'] = 'Рейтинг';

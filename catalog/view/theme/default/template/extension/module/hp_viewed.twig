@@ -114,17 +114,27 @@
         section.hidden = false;
 
         var sliderEl = section.querySelector('.product__viewed-slider');
-        if (!sliderEl || sliderEl.swiper) return;
+        if (!sliderEl) return;
 
+        /* Слайдер міг стартувати раніше, ще порожнім (product.js на картці
+           товару) — тоді лише перераховуємо його під нові слайди. */
+        if (sliderEl.swiper) {
+            sliderEl.swiper.update();
+
+            return;
+        }
+
+        /* Ширину картки задає CSS (2 / 3 / 4 на екран, media.css «Переглянуті
+           нещодавно»), Swiper лише гортає. Інакше при 1–3 товарах і до старту
+           Swiper картка розтягувалась на всю ширину. */
         function build() {
             if (!window.Swiper || sliderEl.swiper) return;
 
             new Swiper(sliderEl, {
                 spaceBetween: 12,
-                slidesPerView: 2,   /* дві картки на екран — як у всіх стрічках сайту */
+                slidesPerView: 'auto',
                 navigation: { nextEl: '.product__viewed-next', prevEl: '.product__viewed-prev' },
-        pagination: window.hpDots ? window.hpDots(sliderEl) : false,
-                breakpoints: { 768: { slidesPerView: 3 }, 1000: { slidesPerView: 4 } }
+                pagination: window.hpDots ? window.hpDots(sliderEl) : false
             });
         }
 

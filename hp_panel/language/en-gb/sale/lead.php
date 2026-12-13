@@ -1,0 +1,20 @@
+<?php
+$_['heading_title']     = 'Form submissions';
+$_['text_success']      = 'Submission deleted!';
+$_['text_no_results']   = 'No submissions';
+$_['text_confirm']      = 'Are you sure?';
+$_['text_new']          = 'new';
+$_['text_all_forms']    = 'All forms';
+$_['text_form_contact'] = 'Contacts';
+$_['text_form_dealer']  = 'Dealer application';
+$_['text_pagination']   = 'Showing %d to %d of %d (%d Pages)';
+$_['column_form']       = 'Form';
+$_['column_customer']   = 'Customer';
+$_['text_guest']        = 'without account';
+$_['column_date_added'] = 'Date';
+$_['column_action']     = 'Action';
+$_['entry_email']       = 'Email';
+$_['entry_telephone']   = 'Telephone';
+$_['entry_city']        = 'City';
+$_['entry_message']     = 'Message';
+$_['text_form_fast_order'] = 'Fast order';

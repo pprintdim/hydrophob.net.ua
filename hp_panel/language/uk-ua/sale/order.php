@@ -7,6 +7,7 @@ $_['text_success'] = 'Замовлення успішно змінено!';
 $_['text_list'] = 'Замовлення';
 $_['text_add'] = 'Додати';
 $_['text_edit'] = 'Редагувати';
+$_['text_filter']                = 'Фільтр';
 $_['text_order_detail'] = 'Замовлення';
 $_['text_customer_detail'] = 'Клієнт';
 $_['text_option'] = 'Опції';

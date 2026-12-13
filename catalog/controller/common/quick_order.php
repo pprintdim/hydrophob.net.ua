@@ -136,6 +136,7 @@ class ControllerCommonQuickOrder extends Controller {
 			if (isset($json['success'])) {
 				$json['ga'] = array(
 					'form_name'   => 'quick_order',
+					'lead_type'   => 'quick_order',
 					'item_id'     => (int)$product_info['product_id'],
 					'item_name'   => html_entity_decode($product_info['name'], ENT_QUOTES, 'UTF-8')
 				);

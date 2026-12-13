@@ -10,6 +10,7 @@
  * Підключення (див. INTEGRATION.md):
  *   videoWarmup.start();                       // зібрати ролики з DOM і почати
  *   videoWarmup.gate(6000).then(...)            // чекати hero-ролики (або таймаут) — у гейт прелоадера
+ *   videoWarmup.wait(12000).then(...)           // для накладки: чекати hero з таймаутом, не запускаючи прогрів
  *   videoWarmup.resolve(url) → blob:-URL або url // для власних лінивих завантажувачів теми
  *
  * Розмітка-підказки (необовʼязкові):
@@ -57,13 +58,22 @@
     function classify(video) {
         var hint = (video.getAttribute('data-warm') || '').toLowerCase();
         if (hint === 'skip') return null;
+        // ролики наступних слайдів hero не гріємо зовсім: скрипт слайдера качає кожен,
+        // лише коли людина гортає на його слайд
+        if (video.hasAttribute('data-hero-lazy')) return null;
         if (hint === 'hero' || hint === 'scroll' || hint === 'lazy') return hint;
         if (video.closest && video.closest('dialog, [hidden], .lightbox, .modal, [data-lightbox], [aria-hidden="true"]')) return 'lazy';
+        // перший екран тема позначила сама (data-warm="hero") — тоді hero лише він,
+        // а решта роликів поруч (відгуки, галереї) не займає канал під накладкою
+        if (explicitHero) return 'scroll';
         var r = video.getBoundingClientRect();
         return (r.top < w.innerHeight * 1.5 && r.bottom > -w.innerHeight) ? 'hero' : 'scroll';
     }
 
+    var explicitHero = false;
+
     function collect() {
+        explicitHero = !!d.querySelector('video[data-warm="hero"]');
         var videos = d.querySelectorAll('video');
         for (var i = 0; i < videos.length; i++) {
             var v = videos[i], kind = classify(v), url = kind && pickSrc(v);
@@ -154,7 +164,8 @@
     function pump() {
         var active = items.filter(function (i) { return i.fetching; }).length;
         var next = items.filter(function (i) { return !i.done && !i.fetching; });
-        if (saveData) next = next.filter(function (i) { return i.kind === 'hero'; });
+        // поки велком займає канал (wlHold) — лише hero; решта стартує на wl:idle
+        if (saveData || w.wlHold) next = next.filter(function (i) { return i.kind === 'hero'; });
         while (active < CONCURRENCY && next.length) {
             fetchItem(next.shift()).then(pump);
             active++;
@@ -167,17 +178,43 @@
         started = true;
         opts = opts || {};
         collect();
-        if (opts.urls) { // додаткові URL поза DOM (напр. ролики наступних екранів із серверного списку)
-            opts.urls.forEach(function (u) { u = abs(u); if (!byUrl[u]) { var it = { url: u, els: [], kind: 'scroll', size: 0, blob: null, done: false, fetching: false }; byUrl[u] = it; items.push(it); } });
-        }
+        // додаткові URL поза DOM: hero — ті, на які чекає gate прелоадера
+        // (перший слайд головної), urls — решта, після wl:idle
+        [['hero', opts.hero], ['scroll', opts.urls]].forEach(function (pair) {
+            (pair[1] || []).forEach(function (u) {
+                u = abs(u);
+                if (byUrl[u]) { if (pair[0] === 'hero') byUrl[u].kind = 'hero'; return; }
+                var it = { url: u, els: [], kind: pair[0], size: 0, blob: null, done: false, fetching: false };
+                byUrl[u] = it; items.push(it);
+            });
+        });
+        var order = { hero: 0, scroll: 1, lazy: 2 };
+        items.sort(function (a, b) { return order[a.kind] - order[b.kind]; });
         if (!items.length || !w.fetch) { heroDone = true; heroResolve(); return heroPromise; }
         pump();
         return heroPromise;
     }
 
-    /* гейт для прелоадера: hero докачано або минув таймаут */
+    /* гейт для скриптів сторінки: hero докачано або минув таймаут.
+       Поки на екрані вітальна накладка, канал належить їй: гейт НЕ запускає
+       прогрів сам (його стартує накладка, коли велком набрав свою половину)
+       і чекає, доки hero докачається або накладка зникне, — інакше сторінка
+       після таймауту ставила б hero з http і качала б той самий файл удруге */
+    function overlayUp() { return !!d.getElementById('wl-overlay'); }
+
     function gate(timeoutMs) {
+        if (overlayUp()) {
+            return Promise.race([heroPromise, new Promise(function (r) {
+                var t = setInterval(function () { if (!overlayUp()) { clearInterval(t); r(); } }, 400);
+            })]);
+        }
         if (!started) start();
+        return Promise.race([heroPromise, new Promise(function (r) { setTimeout(r, timeoutMs || 6000); })]);
+    }
+
+    /* очікування hero з жорстким таймаутом і без старту прогріву — для самої
+       накладки (її gate прелоадера) */
+    function wait(timeoutMs) {
         return Promise.race([heroPromise, new Promise(function (r) { setTimeout(r, timeoutMs || 6000); })]);
     }
 
@@ -186,10 +223,13 @@
         return it && it.blob ? it.blob : url;
     }
 
+    // велком догрався й докачався — можна качати ролики нижніх секцій
+    d.addEventListener('wl:idle', function () { if (started) pump(); });
+
     // звільняємо blob при виході зі сторінки
     w.addEventListener('pagehide', function () {
         items.forEach(function (i) { if (i.blob) { try { URL.revokeObjectURL(i.blob); } catch (e) {} } });
     });
 
-    w.videoWarmup = { start: start, gate: gate, resolve: resolve, items: items, isMobile: mobile };
+    w.videoWarmup = { start: start, gate: gate, wait: wait, resolve: resolve, items: items, isMobile: mobile };
 })(window, document);

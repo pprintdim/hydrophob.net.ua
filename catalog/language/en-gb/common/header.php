@@ -14,3 +14,5 @@ $_['text_logout']        = 'Logout';
 $_['text_checkout']      = 'Checkout';
 $_['text_search']        = 'Search';
 $_['text_all']           = 'Show All';
+// шапка бере свій підпис «Контакти»: інакше його перебиває мовний файл сторінки (karta-saitu → «Наші контакти»)
+$_['text_contact'] = 'Contacts';

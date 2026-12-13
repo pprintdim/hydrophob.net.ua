@@ -1,13 +1,15 @@
 <?php
 class ModelSaleLead extends Model {
 	public function getLeads($data = array()) {
-		$sql = "SELECT * FROM `" . DB_PREFIX . "lead`";
+		// імʼя беремо з картки покупця — воно актуальніше за збережене
+		// в момент заявки, а самих контактів у списку більше не показуємо
+		$sql = "SELECT l.*, CONCAT(c.firstname, ' ', c.lastname) AS customer_name FROM `" . DB_PREFIX . "lead` l LEFT JOIN `" . DB_PREFIX . "customer` c ON (c.customer_id = l.customer_id)";
 
 		if (!empty($data['filter_form'])) {
-			$sql .= " WHERE `form` = '" . $this->db->escape($data['filter_form']) . "'";
+			$sql .= " WHERE l.`form` = '" . $this->db->escape($data['filter_form']) . "'";
 		}
 
-		$sql .= " ORDER BY `date_added` DESC";
+		$sql .= " ORDER BY l.`date_added` DESC";
 
 		if (isset($data['start']) || isset($data['limit'])) {
 			$start = isset($data['start']) ? (int)$data['start'] : 0;

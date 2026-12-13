@@ -21,7 +21,8 @@
     <div class="panel panel-default">
       <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-pencil"></i> {{ text_edit }}</h3></div>
       <div class="panel-body">
-        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-module" class="form-horizontal">
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-module" class="form-horizontal" data-hydro-tabs>
+          <div class="hydro-tab" data-tab-title="{{ tab_general|default('Основні') }}" data-tab-icon="fa-sliders">
           <div class="form-group required">
             <label class="col-sm-2 control-label" for="input-name">{{ entry_name }}</label>
             <div class="col-sm-10">
@@ -41,11 +42,14 @@
               {% endfor %}
             </div>
           </div>
+          </div>
+
+          <div class="hydro-tab" data-tab-title="{{ tab_display|default('Показ') }}" data-tab-icon="fa-eye">
 
           <div class="form-group">
             <label class="col-sm-2 control-label" for="input-limit">{{ entry_limit }}</label>
             <div class="col-sm-10">
-              <input type="number" name="limit" value="{{ limit }}" min="2" max="20" id="input-limit" class="form-control" />
+              <input type="number" name="limit" value="{{ limit }}" min="2" max="20" id="input-limit" class="form-control" placeholder="{{ entry_limit }}" />
             </div>
           </div>
 
@@ -58,7 +62,8 @@
               </select>
             </div>
           </div>
-        </form>
+          </div>
+</form>
       </div>
     </div>
   </div>

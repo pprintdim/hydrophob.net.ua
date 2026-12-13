@@ -47,9 +47,13 @@
                 </div>
             </div>
         </form>
-        {{ content_bottom }}</div>
+        </div>
         </div>
     </div>
 </section>
+
+{# модулі низу сторінки мають власний .container, тому живуть поза
+   контентною колонкою — інакше вкладений контейнер вилазить за її межі #}
+{{ content_bottom }}
 </main>
 {{ footer }}

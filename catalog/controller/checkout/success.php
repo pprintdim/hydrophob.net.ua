@@ -15,21 +15,33 @@ class ControllerCheckoutSuccess extends Controller {
 
 			if ($order_info) {
 				$items = array();
+				// суми в замовленні зберігаються в базовій валюті, подія — у валюті замовлення
+				$ga_rate = (float)$order_info['currency_value'] ?: 1;
 
 				foreach ($this->model_checkout_order->getOrderProducts($order_id) as $product) {
 					$items[] = array(
-						'item_id'   => $product['product_id'],
-						'item_name' => $product['name'],
-						'price'     => round((float)$product['price'], 2),
-						'quantity'  => (int)$product['quantity']
+						'item_id'    => (int)$product['product_id'],
+						'item_name'  => html_entity_decode($product['name'], ENT_QUOTES, 'UTF-8'),
+						'item_brand' => 'Hydrophob',
+						'price'      => round((float)$product['price'] * $ga_rate, 2),
+						'quantity'   => (int)$product['quantity']
 					);
+				}
+
+				// доставка з рядків підсумку замовлення (а не нуль)
+				$ga_shipping = 0;
+
+				foreach ($this->model_checkout_order->getOrderTotals($order_id) as $order_total) {
+					if ($order_total['code'] === 'shipping') {
+						$ga_shipping += (float)$order_total['value'];
+					}
 				}
 
 				$data['ga_purchase'] = array(
 					'transaction_id' => (string)$order_id,
-					'value'          => round((float)$order_info['total'], 2),
+					'value'          => round((float)$order_info['total'] * $ga_rate, 2),
 					'currency'       => $order_info['currency_code'],
-					'shipping'       => 0,
+					'shipping'       => round($ga_shipping * $ga_rate, 2),
 					'items'          => $items
 				);
 			}
@@ -100,6 +112,17 @@ class ControllerCheckoutSuccess extends Controller {
 		$data['text_title'] = $this->language->get('text_status_title');
 		$data['text_lead'] = $this->language->get('text_status_lead');
 		$data['text_note'] = $this->language->get('text_status_note');
+
+		// гість без пошти (оформлення без реєстрації): не обіцяємо лист на пошту
+		if ($order_id) {
+			$this->load->model('checkout/order');
+
+			$order_info = $this->model_checkout_order->getOrder($order_id);
+
+			if ($order_info && !filter_var((string)$order_info['email'], FILTER_VALIDATE_EMAIL)) {
+				$data['text_note'] = $this->language->get('text_status_note_noemail');
+			}
+		}
 		$data['text_order'] = $this->language->get('text_status_order');
 		$data['button_home'] = $this->language->get('button_status_home');
 		$data['button_catalog'] = $this->language->get('button_status_catalog');

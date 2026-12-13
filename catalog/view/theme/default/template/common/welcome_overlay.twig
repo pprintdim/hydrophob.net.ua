@@ -1,7 +1,11 @@
 {# Вітальний тизер поверх головної.
 
    Життя накладки — чотири стани, і жоден не настає «сам по собі»:
-     1. завантаження — прелоадер із лого, доки не готовий перший кадр;
+     1. завантаження — прелоадер із лого, доки ролик не докачано хоча б
+                       наполовину і сторінка (з кадром hero) не готова; бар
+                       показує справжній відсоток цієї половини. Запобіжник
+                       на дуже повільний інтернет — 12 с, далі стан 2 з
+                       постером, а ролик докачується далі;
      2. очікування   — розмитий кадр, тексти й кнопка запуску; тут накладка
                        стоїть скільки завгодно, нікуди не зникаючи;
      3. перегляд     — клік знімає розмиття і пускає ролик зі звуком;
@@ -19,13 +23,25 @@
 
     <div class="wl-intro is-blurred" id="wl-intro">
         <div class="wl-intro__video">
-            <video id="wl-video" src="{{ video }}"{% if video_mobile %} data-src-mobile="{{ video_mobile }}"{% endif %} poster="{{ poster }}" preload="auto" muted playsinline aria-label="{{ heading_title }}" data-warm="skip"></video>
+            {# src не ставимо в розмітці: якість (high/mid/low) обирає скрипт нижче
+               під швидкість інтернету, інакше браузер почав би тягнути оригінал #}
+            <video id="wl-video" data-src-high="{{ video }}"{% if video_mobile %} data-src-mid="{{ video_mobile }}"{% endif %}{% if video_low %} data-src-low="{{ video_low }}"{% endif %} poster="{{ poster }}" preload="auto" muted playsinline aria-label="{{ heading_title }}" data-warm="skip"></video>
         </div>
         <div class="wl-intro__overlay" aria-hidden="true"></div>
         <div class="wl-intro__content" id="wl-content">
             <p class="wl-intro__eyebrow" data-wl-line>{{ text_eyebrow }}</p>
             <p class="wl-intro__title" data-wl-title>{{ heading_title }}</p>
             <p class="wl-intro__descr" data-wl-type>{{ text_lead }}</p>
+        </div>
+
+        {# «Пропустити» — зʼявляється через 3 с перегляду #}
+        {# Кнопки перегляду: звук і «Пропустити» зʼявляються разом #}
+        <div class="wl-ctrl">
+            <button type="button" class="wl-mute" id="wl-mute" tabindex="-1" aria-pressed="false" aria-label="{{ text_sound_off|default('Вимкнути звук') }}" title="{{ text_sound_off|default('Вимкнути звук') }}" data-label-off="{{ text_sound_off|default('Вимкнути звук') }}" data-label-on="{{ text_sound_on|default('Увімкнути звук') }}">
+                <svg class="wl-mute__icon wl-mute__icon--on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+                <svg class="wl-mute__icon wl-mute__icon--off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg>
+            </button>
+            <button type="button" class="wl-skip" id="wl-skip" tabindex="-1">{{ text_skip|default('Пропустити') }}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 5 7 7-7 7"/><path d="M13 5l7 7-7 7"/></svg></button>
         </div>
 
     </div>
@@ -39,15 +55,73 @@
     var pre = document.getElementById('wl-preloader');
     var progEl = document.getElementById('wl-progress');
     var pctEl = document.getElementById('wl-pct');
+    var skipBtn = document.getElementById('wl-skip');
+    var muteBtn = document.getElementById('wl-mute');
 
     if (!overlay || !vid) return;
 
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var mobileSrc = vid.getAttribute('data-src-mobile');
 
-    if (mobileSrc && window.matchMedia('(max-width: 767px)').matches) {
-        vid.src = mobileSrc;
+    /* ── якість ролика під швидкість інтернету ─────────────────────────
+       high — оригінал (ПК, швидкий інтернет), mid — 1280px, low — 854px.
+       saveData → low; телефон: 2g/3g або downlink < 1,5 Мбіт/с → low,
+       інакше mid; ПК: 2g → low, 3g або downlink < 1,5 → mid, інакше high. Оцінка downlink у Chrome на старті сторінки груба (на
+       швидкому інтернеті буває 2–4 Мбіт/с), тому сама по собі ПК не понижує —
+       це робить страховка нижче за РЕАЛЬНОЮ швидкістю докачки. Без
+       navigator.connection (Safari, Firefox) — так само: ПК high, телефон mid.
+       Якщо варіанта ще нема (сервер готує його у фоні) — беремо найближчий
+       нижчий, а нема нижчих — вищий. */
+    var LEVELS = ['low', 'mid', 'high'];
+    var sources = {
+        low: vid.getAttribute('data-src-low') || '',
+        mid: vid.getAttribute('data-src-mid') || '',
+        high: vid.getAttribute('data-src-high') || ''
+    };
+
+    function wantLevel() {
+        var c = navigator.connection || {};
+        var type = c.effectiveType || '';
+        var down = typeof c.downlink === 'number' && c.downlink > 0 ? c.downlink : 0;
+        var phone = window.matchMedia('(max-width: 767px)').matches
+            || /iPhone|iPod|Windows Phone|Android.*Mobile/i.test(navigator.userAgent || '');
+
+        var crawl = /^(slow-2g|2g)$/.test(type);
+        var slow = crawl || type === '3g' || (down && down < 1.5);
+
+        if (c.saveData) return 'low';
+        if (phone) return slow ? 'low' : 'mid';
+
+        // ПК: на старті Chrome інколи меншить оцінку навіть на швидкому каналі,
+        // тому «повільно» знімає лише один рівень, далі вирішує страховка
+        return crawl ? 'low' : (slow ? 'mid' : 'high');
     }
+
+    function pickLevel(want) {
+        var i = LEVELS.indexOf(want), j;
+
+        for (j = i; j >= 0; j--) if (sources[LEVELS[j]]) return LEVELS[j];
+        for (j = i + 1; j < LEVELS.length; j++) if (sources[LEVELS[j]]) return LEVELS[j];
+
+        return '';
+    }
+
+    function lowerLevel(from) {
+        for (var j = LEVELS.indexOf(from) - 1; j >= 0; j--) if (sources[LEVELS[j]]) return LEVELS[j];
+
+        return '';
+    }
+
+    var level = '';
+    var levelStart = 0;
+
+    function setLevel(next) {
+        level = next;
+        levelStart = Date.now();
+        vid.setAttribute('data-level', next);
+        vid.src = sources[next];
+    }
+
+    setLevel(pickLevel(wantLevel()) || 'high');
 
     // поки накладка зверху, сторінка під нею не гортається
     var htmlEl = document.documentElement;
@@ -57,11 +131,35 @@
 
     var closed = false;
     var exitTimer = null;
+    var playing = false;
+
+    /* Черга завантажень під велкомом: поки window.wlHold, ролики нижніх секцій
+       (video-warmup.js) чекають події document 'wl:idle'. Вона настає, коли
+       велком уже грає й докачаний, через 7 с після зникнення прелоадера або
+       при закритті. */
+    window.wlHold = true;
+    var idleSent = false;
+
+    function idle() {
+        if (idleSent) return;
+        idleSent = true;
+        window.wlHold = false;
+        document.dispatchEvent(new CustomEvent('wl:idle'));
+    }
+
+    function checkIdle() {
+        if (idleSent || !vid.duration || !isFinite(vid.duration) || !vid.buffered.length) return;
+        if (vid.buffered.end(vid.buffered.length - 1) >= vid.duration - 0.5) idle();
+    }
+
+    vid.addEventListener('progress', checkIdle);
+    vid.addEventListener('timeupdate', checkIdle);
 
     /* ── 4. вихід ─────────────────────────────────────────────────────── */
     function close() {
         if (closed) return;
         closed = true;
+        idle();
 
         if (exitTimer) clearTimeout(exitTimer);
 
@@ -80,22 +178,108 @@
     }
 
     /* ── 1. завантаження ──────────────────────────────────────────────── */
-    var prog = 0;
-    var progTimer = window.setInterval(function () {
-        prog = Math.min(90, prog + Math.random() * 7 + 2);
-        if (progEl) progEl.style.width = prog + '%';
-        if (pctEl) pctEl.textContent = Math.round(prog) + '%';
-    }, 180);
+    // скільки секунд ролика вже є підряд від самого початку
+    function bufferedHead() {
+        var ranges = vid.buffered;
+
+        for (var i = 0; i < ranges.length; i++) {
+            if (ranges.start(i) <= 0.3) return ranges.end(i);
+        }
+
+        return 0;
+    }
+
+    // частка від потрібної половини: 0..1 (1 = докачано ≥ 50% тривалості)
+    function halfShare() {
+        var total = vid.duration;
+
+        if (!total || !isFinite(total)) return 0;
+
+        return Math.min(1, bufferedHead() / (total * 0.5));
+    }
+
+    // бар показує справжню докачку: 0–50% буфера ролика → 0–100% бару
+    function paint() {
+        if (!pre || pre.dataset.done) return;
+
+        var share = Math.min(99, Math.floor(halfShare() * 100));
+
+        if (progEl) progEl.style.width = share + '%';
+        if (pctEl) pctEl.textContent = share + '%';
+    }
+
+    var halfReady = new Promise(function (resolve) {
+        function check() {
+            paint();
+
+            if (halfShare() >= 1) {
+                window.clearInterval(halfTimer);
+                resolve();
+            }
+        }
+
+        var halfTimer = window.setInterval(check, 250);
+
+        ['progress', 'loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough'].forEach(function (name) {
+            vid.addEventListener(name, check);
+        });
+    });
+
+    /* Страховка якості: обраний варіант за ~2,5 с не дав ні першого кадру, ні
+       буфера — або (перевірка кожні 2,5 с) йде так повільно, що половину не
+       набере до запобіжника, — переходимо на рівень нижче. Ролик ще не стартував, тож нічого не губимо
+       (currentTime і так 0). */
+    function watchLevel() {
+        window.setTimeout(function () {
+            if (playing || closed || (pre && pre.dataset.done)) return;
+
+            var next = lowerLevel(level);
+
+            if (!next) return;
+
+            var have = bufferedHead();
+            var spent = (Date.now() - levelStart) / 1000;
+            var slow = false;
+
+            if (vid.duration && isFinite(vid.duration) && have > 0) {
+                var rate = have / spent;
+                var left = Math.max(0, vid.duration * 0.5 - have) / rate;
+
+                // ціль — половина за ~10 с, із запасом до 12-секундного запобіжника
+                slow = left > Math.max(2, 10 - (Date.now() - bootAt) / 1000);
+            }
+
+            if (vid.readyState < 2 || have <= 0 || slow) {
+                setLevel(next);
+            }
+
+            // перевіряємо далі кожні 2,5 с, поки горить прелоадер: швидкість
+            // буває нормальною на старті й падає потім
+            watchLevel();
+        }, 2500);
+    }
+
+    var bootAt = Date.now();
+
+    watchLevel();
+
 
     /* ── 2. очікування: кадр готовий, зʼявляються тексти й кнопка ─────── */
     function ready() {
         if (!pre || pre.dataset.done) return;
         pre.dataset.done = '1';
 
-        window.clearInterval(progTimer);
-
         if (progEl) progEl.style.width = '100%';
-        if (pctEl) pctEl.textContent = '100%';
+        if (pctEl) pctEl.textContent = halfShare() >= 1 ? '100%' : Math.floor(halfShare() * 100) + '%';
+
+        // запобіжник спрацював раніше за половину — hero все одно гріємо
+        startWarm();
+
+        // черга нижніх секцій стартує, лише коли велком докачаний (checkIdle)
+        // або закритий; раніше вона рушала через 7 с і під час перегляду
+        // відбирала канал у ролика — він підгальмовував. 30 с — запобіжник.
+        checkIdle();
+        window.setTimeout(idle, 30000);
 
         window.setTimeout(function () {
             pre.classList.add('is-hidden');
@@ -133,20 +317,20 @@
     });
 
     /* Поки горить прелоадер, прогріваємо ролики головної (video-warmup.js):
-       усе — у кеш, перший екран — ще й як blob, щоб після накладки вони
-       стартували без паузи. Серверний список додає те, чого ще немає в DOM;
-       на телефоні це легкі копії. Стартуємо після першого кадру самого тизера
-       (щоб не відбирати в нього канал) і коли розмітка головної вже розібрана —
-       накладка стоїть перед <main>, раніше роликів ще не видно. */
+       перший слайд hero — повністю в кеш і як blob, щоб після накладки він
+       стартував без паузи (фоном, прелоадер на нього не чекає) (серверний список
+       prefetch — лише цей ролик, на телефоні його легка копія). Ролики
+       наступних слайдів не гріємо взагалі, нижні секції — після wl:idle.
+       Стартуємо, коли розмітка головної вже розібрана — накладка стоїть
+       перед <main>, раніше роликів ще не видно. */
     var prefetch = {{ prefetch|json_encode|raw }};
     var prefetchMobile = {{ prefetch_mobile|default([])|json_encode|raw }};
+
+    var startWarm = function () {};
 
     var warm = new Promise(function (resolve) {
         function go() {
             var warmup = window.videoWarmup;
-
-            // ролик забарився — показуємо постер, накладка все одно жива
-            window.setTimeout(ready, 6500);
 
             if (!warmup) { resolve(); return; }
 
@@ -155,20 +339,39 @@
             }
 
             // webm не чіпаємо: у <source> mp4 стоїть першим, його й грає браузер
-            warmup.start({ urls: prefetch.filter(function (url) { return !/\.webm$/i.test(url); }) });
-            warmup.gate(6000).then(resolve);
+            // перший слайд hero — повністю в кеш (фоном)
+            warmup.start({ hero: prefetch.filter(function (url) { return !/\.webm$/i.test(url); }) });
+            warmup.wait(12000).then(resolve);
         }
 
-        videoReady.then(function () {
+        var went = false;
+
+        function launch() {
+            if (went) return;
+            went = true;
+
             if (document.readyState === 'loading') {
                 document.addEventListener('DOMContentLoaded', go, { once: true });
             } else {
                 go();
             }
-        });
+        }
+
+        // Канал спершу віддаємо велкому: hero стартує, коли ролик тизера вже
+        // має свою половину, або коли спрацював запобіжник прелоадера. Інакше
+        // важкий hero забирав би смугу, і тизер не набрав би 50% до запобіжника.
+        halfReady.then(launch);
+        startWarm = launch;
     });
 
-    Promise.all([videoReady, pageReady, minShow, warm]).then(ready);
+    /* логотип тримається, доки ролик велкому не докачано щонайменше на 50%
+       і сторінка (з кадром hero) не завантажилась. Запобіжник на дуже повільний
+       інтернет — 12 с: далі накладка з постером, ролик докачується далі */
+    window.setTimeout(ready, 12000);
+
+    // повна докачка першого слайда hero (warm) прелоадер НЕ тримає: вона
+    // стартує, щойно велком набрав половину, і йде фоном, поки грає тизер
+    Promise.all([halfReady, videoReady, pageReady, minShow]).then(ready);
 
     /* підзаголовок набирається по літерах, як було на вітальній сторінці */
     function typeDescr() {
@@ -294,13 +497,26 @@
     }
 
     /* ── 3. перегляд ──────────────────────────────────────────────────── */
-    var playing = false;
-
     function startShow() {
         if (playing || closed) return;
         playing = true;
 
         stopMoves();
+
+        // за 3 с перегляду пропонуємо пропустити ролик і вимкнути звук (як на autochemicals)
+        if (skipBtn) {
+            window.setTimeout(function () {
+                if (closed) return;
+                skipBtn.classList.add('is-visible');
+                skipBtn.removeAttribute('tabindex');
+
+                // кнопка звуку — разом із «Пропустити»
+                if (muteBtn) {
+                    muteBtn.classList.add('is-visible');
+                    muteBtn.removeAttribute('tabindex');
+                }
+            }, 3000);
+        }
 
         // тексти йдуть, розмиття сходить, ролик починається зі звуком
         intro.classList.add('is-playing');
@@ -308,6 +524,7 @@
 
         vid.currentTime = 0;
         vid.muted = false;
+        paintMute();
 
         var started = vid.play();
 
@@ -362,6 +579,54 @@
 
         keepPlaying();
     }, 1000);
+
+    /* Кнопка звуку: показує, чи є звук зараз, і перемикає його. Стан не
+       запамʼятовуємо. Якщо браузер не дав грати зі звуком (play() відхилено
+       вище), ролик іде без звуку — і кнопка одразу показує «звук вимкнено».
+       Натискання не закриває накладку і не вважається «дією» для інших
+       обробників. */
+    function paintMute() {
+        if (!muteBtn) return;
+
+        var off = vid.muted || vid.volume === 0;
+        var label = off ? muteBtn.getAttribute('data-label-on') : muteBtn.getAttribute('data-label-off');
+
+        muteBtn.classList.toggle('is-muted', off);
+        muteBtn.setAttribute('aria-pressed', off ? 'true' : 'false');
+        muteBtn.setAttribute('aria-label', label);
+        muteBtn.setAttribute('title', label);
+    }
+
+    vid.addEventListener('volumechange', paintMute);
+
+    if (muteBtn) {
+        ['pointerdown', 'mousedown', 'touchstart'].forEach(function (name) {
+            muteBtn.addEventListener(name, function (event) {
+                event.stopPropagation();
+            }, { passive: true });
+        });
+
+        muteBtn.addEventListener('click', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            vid.muted = !vid.muted;
+            if (!vid.muted && vid.volume === 0) vid.volume = 1;
+            paintMute();
+
+            if (vid.paused && playing && !closed) {
+                var again = vid.play();
+                if (again && again.catch) again.catch(function () {});
+            }
+        });
+    }
+
+    if (skipBtn) {
+        skipBtn.addEventListener('click', function (event) {
+            event.stopPropagation();
+            close();
+        });
+    }
 
     // ролик не завантажився — показувати нічого, йдемо далі
     vid.addEventListener('error', close);

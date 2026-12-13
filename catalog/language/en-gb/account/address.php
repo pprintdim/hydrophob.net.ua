@@ -36,3 +36,8 @@ $_['error_city']         = 'City must be between 2 and 128 characters!';
 $_['error_country']      = 'Please select a country!';
 $_['error_zone']         = 'Please select a region / state!';
 $_['error_custom_field'] = '%s required!';
+
+// Адреса з сусіднього магазину — її можна взяти собі
+$_['button_use_address']       = 'Use';
+$_['text_remote_used']         = 'Address added to yours.';
+$_['error_remote_address']     = 'Address not found.';

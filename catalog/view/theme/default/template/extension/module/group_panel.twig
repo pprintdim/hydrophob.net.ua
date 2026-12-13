@@ -7,9 +7,12 @@
         <span class="account-group__label">{{ entry_group_consent }} <small data-group-state>{% if consent %}{{ text_group_on }}{% else %}{{ text_group_off }}{% endif %}</small></span>
     </label>
     {% if sites %}
-    <p class="account-group__sites">{{ text_group_sites }}
-        {% for site in sites %}<span class="order-group__badge{% if site.own %} order-group__badge--own{% endif %}">{{ site.name }}</span>{% endfor %}
-    </p>
+    <div class="account-group__sites">
+        <span class="account-group__sites-label">{{ text_group_sites }}</span>
+        <span class="account-group__sites-list">
+            {% for site in sites %}<span class="order-group__badge{% if site.own %} order-group__badge--own{% endif %}">{{ site.name }}</span>{% endfor %}
+        </span>
+    </div>
     {% endif %}
     <p class="account-group__note" data-group-note hidden></p>
 </div>

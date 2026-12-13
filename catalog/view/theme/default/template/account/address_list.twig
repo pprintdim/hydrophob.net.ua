@@ -36,12 +36,23 @@
         <div class="account__addresses">
             {% for address in addresses %}
             <div class="account__address{% if address.default %} is-default{% endif %}" data-address="{{ address.address_id }}">
+                {% if address.site_name %}
+                {# адреса з сусіднього магазину: та сама плитка, лише підпис #}
+                <span class="account__address-default">{{ address.site_name }}</span>
+                {% else %}
                 <label class="account__address-default" title="{{ text_default_address|default('Основна адреса') }}">
                     <input type="radio" name="default_address" value="{{ address.address_id }}"{% if address.default %} checked{% endif %} data-set-default>
                     <span>{{ text_default_address|default('Основна адреса') }}</span>
                 </label>
+                {% endif %}
                 <p class="account__address-text">{{ address.address|raw }}</p>
                 <div class="account__address-actions">
+                    {% if address.site_name %}
+                    <button type="button" class="account__address-btn" data-use-remote="{{ address.remote }}">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                        {{ button_use_address }}
+                    </button>
+                    {% else %}
                     <a href="{{ address.update }}" class="account__address-btn" title="{{ button_edit }}">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 2 4 4-14 14H4v-4L18 2z"/></svg>
                         {{ button_edit }}
@@ -50,6 +61,7 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14z"/></svg>
                         {{ button_delete }}
                     </a>
+                    {% endif %}
                 </div>
             </div>
             {% endfor %}
@@ -64,10 +76,14 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
             </a>
         </div>
-        {{ content_bottom }}</div>
+        </div>
         </div>
     </div>
 </section>
+
+{# модулі низу сторінки мають власний .container, тому живуть поза
+   контентною колонкою — інакше вкладений контейнер вилазить за її межі #}
+{{ content_bottom }}
 </main>
 
 <script>
@@ -89,6 +105,28 @@
                 if (card) card.classList.add('is-default');
             })
             .catch(function () {});
+        });
+    });
+})();
+
+/* адреса з сусіднього магазину: копіюємо її собі й робимо основною */
+(function () {
+    document.querySelectorAll('[data-use-remote]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            btn.disabled = true;
+
+            fetch('{{ use_remote_action }}', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+                body: 'index=' + encodeURIComponent(btn.dataset.useRemote)
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (json) {
+                if (json.error) { btn.disabled = false; return; }
+                window.location.reload();
+            })
+            .catch(function () { btn.disabled = false; });
         });
     });
 })();

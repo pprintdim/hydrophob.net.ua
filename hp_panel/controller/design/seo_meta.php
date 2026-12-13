@@ -54,6 +54,9 @@ class ControllerDesignSeoMeta extends Controller {
             // GA4 — там само, у config: шапка каталогу читає це на кожній сторінці
             $this->saveConfig('config_ga4_id', trim((string)($post['config_ga4_id'] ?? '')));
             $this->saveConfig('config_ga4_debug', (int)($post['config_ga4_debug'] ?? 0));
+            // тег Google Ads (AW-…) і контейнер GTM — теж у config, шапка читає їх поруч із GA4
+            $this->saveConfig('config_ads_id', trim((string)($post['config_ads_id'] ?? '')));
+            $this->saveConfig('config_gtm_id', trim((string)($post['config_gtm_id'] ?? '')));
 
             $this->registerEvent();
 
@@ -108,6 +111,8 @@ class ControllerDesignSeoMeta extends Controller {
         $data['config_noindex'] = (int)$this->config->get('config_noindex');
         $data['config_ga4_id'] = (string)$this->config->get('config_ga4_id');
         $data['config_ga4_debug'] = (int)$this->config->get('config_ga4_debug');
+        $data['config_ads_id'] = (string)$this->config->get('config_ads_id');
+        $data['config_gtm_id'] = (string)$this->config->get('config_gtm_id');
         $data['templates']              = $this->normalizeTemplates($this->config->get('module_seo_meta_templates') ?: []);
 
         // Assignment targets: only global page groups plus every OpenCart layout.

@@ -65,12 +65,18 @@
         document.body.classList.add('no-scroll');
 
         var form = modal.querySelector('[data-hp-form]');
+        var first = null;
 
         if (form) {
             clearErrors(form);
+            first = form.querySelector('input:not([type=hidden]):not([readonly]), textarea');
+        }
 
-            var first = form.querySelector('input:not([type=hidden]):not([readonly]), textarea');
-            if (first) setTimeout(function () { first.focus(); }, 60);
+        // фокус-пастка + повернення фокусу на кнопку-відкривач
+        if (window.hpModalA11y) {
+            window.hpModalA11y.open(modal, { initialFocus: first || undefined });
+        } else if (first) {
+            setTimeout(function () { first.focus(); }, 60);
         }
 
         modal.dispatchEvent(new CustomEvent('hp-modal-open', { bubbles: true }));
@@ -79,6 +85,8 @@
     function close(modal) {
         modal.hidden = true;
         document.body.classList.remove('no-scroll');
+
+        if (window.hpModalA11y) window.hpModalA11y.close(modal);
     }
 
     document.addEventListener('click', function (e) {
@@ -180,7 +188,7 @@
             var event = form.getAttribute('data-event');
 
             if (event && typeof gtag === 'function') {
-                gtag('event', event, json.ga || { form_name: form.getAttribute('data-hp-form') || '', form_destination: location.pathname });
+                gtag('event', event, json.ga || { form_name: form.getAttribute('data-hp-form') || '', lead_type: form.getAttribute('data-hp-form') || '', form_destination: location.pathname });
             }
 
             var text = json.message || json.success || form.getAttribute('data-success') || '';

@@ -29,6 +29,7 @@
 {% endfor %}
 <div class="hero__dots">{% for slide in slides %}<button type="button" class="hero__dot{% if loop.first %} is-active{% endif %}" data-hero-dot="{{ loop.index0 }}" aria-label="{{ text_slide|format(loop.index) }}"></button>{% endfor %}</div>
 <div class="hero__loader" data-hero-loader hidden><span></span></div>
+<style>@media (prefers-reduced-motion: reduce){.hero__loader span{animation-duration:1.6s}}</style>
 </section>
 <script>
 /* Hero-відеослайдер: автоплей, повне програвання кожного відео -> наступний слайд.
@@ -160,13 +161,21 @@
        накладкою його спершу прогріває video-warmup.js — чекаємо, щоб грати blob,
        а не качати файл удруге; без накладки ставимо одразу */
     var first = videoOf(slides[0]);
+    /* кружечок і для першого слайда: від постановки джерела до реального
+       відтворення (playing/timeupdate); автоплей заборонили — ховаємо */
+    function firstLoaded() {
+        if (loader && current === 0) loader.hidden = true;
+    }
     function startFirst() {
         if (!first.getAttribute('src') && first.getAttribute('data-src')) {
             var src = first.getAttribute('data-src');
             first.src = window.videoWarmup ? window.videoWarmup.resolve(src) : src;
         }
+        if (loader && current === 0 && (first.paused || first.readyState < 3)) loader.hidden = false;
+        first.addEventListener('playing', firstLoaded, { once: true });
+        first.addEventListener('error', firstLoaded, { once: true });
         var fp = first.play();
-        if (fp && fp.catch) fp.catch(function () {});
+        if (fp && fp.catch) fp.catch(firstLoaded);
     }
     if (first) {
         first.onended = function () { autoNext(1); };

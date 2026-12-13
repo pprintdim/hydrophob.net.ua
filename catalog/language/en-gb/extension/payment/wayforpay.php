@@ -1,4 +1,4 @@
 <?php
 // Text
-$_['text_title'] = 'Pay via WayForPay';
+$_['text_title'] = 'Card payment online';
 ?>

@@ -419,3 +419,305 @@ body.wl-opened .wl-choose .variants__item:nth-child(3){ animation-delay: .78s; }
         padding-right: 16px;
     }
 }
+
+/* ═══ Вітальний тизер як накладка на головній ═════════════════════════
+   Усе вище — стилі первісної вітальної сторінки; тут лише те, що додає
+   режим накладки: сама обгортка, стан очікування до кліку та розмиття
+   сторінки, яка чекає під тизером. */
+
+.wl-overlay{
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: #0b0f14;
+    transform: translateY(0);
+    /* довгий мʼякий хід: рушає майже непомітно, далі прискорюється
+       і плавно гальмує — вихід читається як завершення, а не як ривок */
+    transition: transform 1.6s cubic-bezier(.76, 0, .24, 1), opacity 1.6s ease;
+    will-change: transform;
+}
+
+.wl-overlay .wl-intro{
+    position: absolute;
+    inset: 0;
+}
+
+/* прелоадер накриває лише накладку; ховається він, як і раніше, — їде вгору */
+.wl-overlay .wl-preloader{
+    position: absolute;
+    z-index: 5;
+}
+
+/* ── очікування: кадр розмитий, доки людина не дала команду ─────────── */
+.wl-intro.is-blurred .wl-intro__video{
+    filter: blur(9px) brightness(.72);
+    transform: scale(1.04);
+    transition: filter 1.5s cubic-bezier(.22, .61, .36, 1),
+                transform 1.5s cubic-bezier(.22, .61, .36, 1);
+}
+/* повний розфокус доростає вже після прелоадера — як рух камери */
+.wl-intro.is-blurred.is-ready .wl-intro__video{
+    filter: blur(24px) brightness(.55);
+    transform: scale(1.08);
+}
+
+/* ── перегляд: тексти відступають, щоб не заважати дивитись ─────────── */
+.wl-intro.is-playing .wl-intro__content{
+    opacity: 0;
+    transform: translateY(-12px);
+    transition: opacity .6s ease, transform .6s ease;
+    pointer-events: none;
+}
+
+/* ── вихід: накладка їде вниз, кадр знову мʼяко розмивається ────────── */
+.wl-overlay.is-leaving{
+    transform: translateY(100%);
+    opacity: .96;
+}
+.wl-overlay.is-leaving .wl-intro__video{
+    filter: blur(18px) brightness(.5);
+    transform: scale(1.06);
+    transition: filter 1.4s ease, transform 1.6s ease;
+}
+.wl-overlay.is-leaving .wl-intro__content{
+    opacity: 0;
+    transition: opacity .5s ease;
+}
+
+/* ── сторінка під тизером ───────────────────────────────────────────
+   Головна стоїть розмитою, а коли накладка їде вниз — різкість
+   повертається разом із нею. Фільтр вішаємо на секції, бо на body він
+   зламав би position: fixed. */
+/* Фільтр вішаємо ТІЛЬКИ на основний вміст. На шапці чи футері він робить
+   із них контейнер для position: fixed, і панель кошика, що живе в шапці,
+   виїжджає з-за краю екрана просто посеред тизера. */
+body.wl-behind > main,
+body.wl-behind > .main{
+    filter: blur(16px) brightness(.8);
+    transform: scale(1.015);
+    transition: filter 1.5s cubic-bezier(.76, 0, .24, 1),
+                transform 1.6s cubic-bezier(.76, 0, .24, 1);
+    will-change: filter;
+}
+
+body.wl-behind--out > main,
+body.wl-behind--out > .main{
+    filter: blur(0) brightness(1);
+    transform: none;
+}
+
+/* шапку й футер просто ховаємо на час тизера — вони все одно під накладкою,
+   а так жоден їхній fixed-елемент не зʼявиться поверх */
+body.wl-behind > header,
+body.wl-behind > footer{
+    visibility: hidden;
+}
+
+body.wl-behind--out > header,
+body.wl-behind--out > footer{
+    visibility: visible;
+    transition: visibility 0s linear .2s;
+}
+
+@media (prefers-reduced-motion: reduce){
+    body.wl-behind > main,
+    body.wl-behind > .main{
+        filter: none;
+        transform: none;
+        transition: none;
+    }
+}
+
+/* cookie-банер видно й клікабельно одразу, вже поверх прелоадера: прелоадер
+   тепер чекає докачки половини ролика і може стояти довше, а без банера
+   здавалось, що той зник. Показ тизера все одно стартує лише після відповіді
+   на банер (welcome_overlay.twig). Накладка — 9999, банер — над нею */
+body.wl-behind [data-cookie-banner],
+body.wl-behind .hp-cookie,
+body.wl-behind .cookie-banner{
+    z-index: 10001;
+}
+
+/* бічні панелі сторінки (кошик, меню) не мають визирати з-під тизера */
+body.wl-behind .busket,
+body.wl-behind .cart,
+body.wl-behind [data-cart-panel],
+body.wl-behind .mobile-menu{
+    visibility: hidden;
+}
+
+/* Замок прокрутки на час тизера. Класом, а не inline-стилем: у темах
+   трапляються власні правила overflow, які інлайн просто перебивають. */
+html.wl-lock,
+html.wl-lock body{
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+
+
+/* «Пропустити» у велкомі — правий нижній кут, через 3,5 с перегляду */
+.wl-overlay .wl-skip{
+    position: absolute;
+    right: 28px;
+    bottom: 28px;
+    z-index: 4;
+    margin: 0;
+    min-height: 44px;
+    padding: 0 22px;
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid rgba(255,255,255,.45);
+    border-radius: 999px;
+    background: rgba(0,0,0,.35);
+    color: #fff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    cursor: pointer;
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition: opacity .5s ease, transform .5s ease, background .2s ease, border-color .2s ease;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+.wl-overlay .wl-skip.is-visible{
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+.wl-overlay .wl-skip:hover,
+.wl-overlay .wl-skip:focus-visible{
+    background: rgba(0,0,0,.6);
+    border-color: #fff;
+    box-shadow: none;
+    outline: 1px solid #fff;
+    outline-offset: -1px;
+}
+.wl-overlay.is-leaving .wl-skip{ opacity: 0; }
+@media (max-width: 767px){
+    .wl-overlay .wl-skip{
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
+
+/* ── кнопки перегляду: звук + «Пропустити» в правому нижньому куті ──────
+   Обидві зʼявляються разом через 3,5 с перегляду (welcome_overlay.twig).
+   Обгортка ставить їх у ряд, тож вони не перекривають одна одну. */
+.wl-overlay .wl-ctrl{
+    position: absolute;
+    right: 28px;
+    bottom: 28px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: none;
+}
+.wl-overlay .wl-ctrl .wl-skip{
+    position: relative;
+    right: auto;
+    bottom: auto;
+    margin: 0;
+}
+.wl-overlay .wl-mute{
+    position: relative;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255,255,255,.45);
+    border-radius: 50%;
+    background: rgba(0,0,0,.35);
+    color: #fff;
+    box-shadow: none;
+    cursor: pointer;
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition: opacity .5s ease, transform .5s ease, background .2s ease, border-color .2s ease;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+.wl-overlay .wl-mute.is-visible{
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+.wl-overlay .wl-mute:hover,
+.wl-overlay .wl-mute:focus-visible{
+    background: rgba(0,0,0,.6);
+    border-color: #fff;
+    box-shadow: none;
+    outline: 1px solid #fff;
+    outline-offset: -1px;
+}
+.wl-overlay .wl-mute:focus:not(:focus-visible){
+    outline: none;
+    box-shadow: none;
+}
+.wl-overlay .wl-mute .wl-mute__icon{
+    display: block;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+    pointer-events: none;
+}
+.wl-overlay .wl-mute .wl-mute__icon--off,
+.wl-overlay .wl-mute.is-muted .wl-mute__icon--on{
+    display: none;
+}
+.wl-overlay .wl-mute.is-muted .wl-mute__icon--off{
+    display: block;
+}
+.wl-overlay.is-leaving .wl-mute{ opacity: 0; }
+@media (max-width: 767px){
+    .wl-overlay .wl-ctrl{
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    }
+}
+@media (prefers-reduced-motion: reduce){
+    .wl-overlay .wl-mute{ transition: none; }
+}
+
+/* ── вуаль під тизером на виході (2026-12-09) ─────────────────────────
+   Коли накладка їде вниз, усе, що відкривається під нею (шапка, головна,
+   футер), спершу розмите й мʼяко набирає різкість. Розмиває вуаль через
+   backdrop-filter, тому розмітка сторінки не важить, а фільтр на секціях
+   (він ламає position: fixed і не скрізь чіпляється) більше не потрібен.
+   Вуаль живе лише 1,7 с виходу: поки тизер грає, під ним нічого не рахується. */
+body.wl-behind > main,
+body.wl-behind > .main,
+body.wl-behind--out > main,
+body.wl-behind--out > .main{
+    filter: none;
+}
+body.wl-behind--out::after{
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    pointer-events: none;
+    animation: wlVeilOut 1.5s cubic-bezier(.76, 0, .24, 1) forwards;
+}
+@keyframes wlVeilOut{
+    from{ -webkit-backdrop-filter: blur(18px) brightness(.8); backdrop-filter: blur(18px) brightness(.8); }
+    to{ -webkit-backdrop-filter: blur(0) brightness(1); backdrop-filter: blur(0) brightness(1); }
+}
+@media (prefers-reduced-motion: reduce){
+    body.wl-behind--out::after{ animation: none; display: none; }
+}
+
+/* «Пропустити» як на autochemicals (2026-12-12): подвійна стрілка після тексту, кнопки — через 3 с перегляду */
+.wl-overlay .wl-skip{ gap: 8px; }
+.wl-overlay .wl-skip svg{ display: block; width: 16px; height: 16px; flex: 0 0 auto; pointer-events: none; }

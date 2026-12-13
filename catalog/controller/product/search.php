@@ -632,6 +632,13 @@ class ControllerProductSearch extends Controller {
 		// форма пошуку в сайдбарі шле на ЧПУ, а не на index.php?route=…
 		$data['search_action'] = html_entity_decode($this->url->link('product/search'), ENT_QUOTES, 'UTF-8');
 
+		// порожній результат: тексти і кнопка в каталог (та сама адреса, що в меню шапки)
+		foreach (array('text_no_results', 'text_try_other', 'text_enter_query', 'button_catalog') as $empty_key) {
+			$data[$empty_key] = $this->language->get($empty_key);
+		}
+
+		$data['catalog_href'] = '/katalog';
+
 		// версія статики для скриптів шаблону — щоб правки доходили без ручного ?v=
 		$data['asset_version'] = ControllerCommonHeader::assetVersion();
 

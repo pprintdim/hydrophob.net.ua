@@ -15,6 +15,7 @@ class ControllerExtensionModuleHpShowcase extends Controller {
 		$data['text_prev'] = $this->language->get('text_prev');
 		$data['text_next'] = $this->language->get('text_next');
 		$data['button_cart'] = $this->language->get('button_cart');
+		$data['text_show_more'] = $this->language->get('text_show_more');
 
 		$language_id = (int)$this->config->get('config_language_id');
 

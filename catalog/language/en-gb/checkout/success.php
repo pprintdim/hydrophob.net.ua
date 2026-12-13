@@ -14,3 +14,4 @@ $_['text_status_note'] = 'We are packing it now — you will get the tracking nu
 $_['text_status_order'] = 'Order No.';
 $_['button_status_home'] = 'Home';
 $_['button_status_catalog'] = 'Browse catalogue';
+$_['text_status_note_noemail'] = 'Our manager will call you to confirm, and we will share the tracking number once the order ships.';

@@ -11,6 +11,7 @@ $_['text_percent'] = 'Відсоток';
 $_['text_amount'] = 'Фіксована сума';
 
 // Column
+$_['text_coupon']         = 'Історія купонів';
 $_['column_name'] = 'Назва Купона';
 $_['column_code'] = 'Код';
 $_['column_discount'] = 'Знижка';

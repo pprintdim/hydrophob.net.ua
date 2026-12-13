@@ -49,10 +49,8 @@
                     <div class="account__field">
                         <label for="input-email">{{ entry_email|default('E-Mail') }}</label>
                         <div class="account__email-row" data-email-row data-current-email="{{ email }}">
-                            <input type="email" name="email" value="{{ email }}" id="input-email" data-code-email />
-                            <button type="button" class="btn-2 account__email-code" data-code-trigger data-code-type="email" data-code-title="{{ otp_email_title|default('Підтвердження нової пошти') }}" title="{{ otp_get_code|default('Отримати код') }}" aria-label="{{ otp_get_code|default('Отримати код') }}" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg></button>
+                            <input type="email" name="email" value="{{ email }}" id="input-email" />
                         </div>
-                        <p class="account__hint account__hint--email">{{ text_email_change_hint|default('Щоб змінити e-mail, введіть нову адресу — надішлемо код підтвердження.') }}</p>
                     </div>
                     <div class="account__field">
                         <label for="input-telephone">{{ entry_telephone|default('Телефон') }}</label>
@@ -60,10 +58,13 @@
                     </div>
                 </div>
 
-                <label class="account__checkbox account__newsletter-toggle">
-                    <input type="checkbox" name="newsletter" value="1"{% if newsletter %} checked{% endif %} />
-                    {{ text_newsletter_toggle|default('Отримувати новини та акції на пошту') }}
-                </label>
+                {# код приходить лише тоді, коли пошту справді змінили — поле
+                   зʼявляється прямо у формі, без окремого вікна #}
+                <div class="account__field account__field--code" data-code-box hidden>
+                    <label for="input-email-code">{{ entry_code|default('Код підтвердження') }}</label>
+                    <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" id="input-email-code" data-code-input />
+                    <p class="account__hint" data-code-note></p>
+                </div>
 
                 <p class="account__field-error" data-save-error hidden></p>
 
@@ -77,76 +78,149 @@
 
         {{ group_panel }}
 
-        {{ content_bottom }}</div>
+        </div>
         </div>
     </div>
 </section>
+
+{# модулі низу сторінки мають власний .container, тому живуть поза
+   контентною колонкою — інакше вкладений контейнер вилазить за її межі #}
+{{ content_bottom }}
 </main>
 
 <script>
-/* збереження даних кабінету без перезавантаження; e-mail іде окремим потоком через код */
+/* Збереження даних кабінету без перезавантаження. Поля редагуються одразу;
+   код потрібен лише тоді, коли покупець змінив пошту — тоді він зʼявляється
+   прямо у формі, і дані зберігаються після підтвердження. */
 (function () {
     var form = document.querySelector('[data-account-form]');
     if (!form) return;
 
     var errBox = form.querySelector('[data-save-error]');
     var okBox = form.querySelector('[data-save-ok]');
+    var row = form.querySelector('[data-email-row]');
+    var emailInput = form.querySelector('input[name="email"]');
+    var codeBox = form.querySelector('[data-code-box]');
+    var codeInput = form.querySelector('[data-code-input]');
+    var codeNote = form.querySelector('[data-code-note]');
+    var current = (row && row.getAttribute('data-current-email') || '').trim().toLowerCase();
 
-    form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        errBox.hidden = true;
-        okBox.hidden = true;
+    function fail(text) {
+        errBox.textContent = text || 'Помилка. Спробуйте ще раз.';
+        errBox.hidden = false;
+    }
 
+    // спільна форма відповіді групи: error — рядок, errors — мапа полів
+    function problem(json) {
+        if (!json || (!json.error && !json.errors)) return '';
+
+        var fields = (json.errors && typeof json.errors === 'object')
+            ? json.errors
+            : (json.error && typeof json.error === 'object' ? json.error : {});
+
+        return (typeof json.error === 'string' && json.error) || Object.values(fields).join(' ') || 'Помилка.';
+    }
+
+    function post(url, data) {
+        var body = new URLSearchParams();
+        Object.keys(data).forEach(function (key) { body.append(key, data[key]); });
+
+        return fetch(url, {
+            method: 'POST',
+            body: body,
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(function (r) { return r.json(); });
+    }
+
+    function save() {
         var fd = new FormData(form);
-        fd.delete('email'); // пошта міняється лише через код підтвердження
+        fd.delete('email'); // пошту міняє окремий крок із кодом
 
         var telField = form.querySelector('[name="telephone"]');
         if (telField && window.hpPhoneValue) fd.set('telephone', window.hpPhoneValue(telField));
 
-        fetch('{{ save_action }}', {
+        return fetch('{{ save_action }}', {
             method: 'POST',
             body: fd,
+            credentials: 'same-origin',
             headers: { 'X-Requested-With': 'XMLHttpRequest' }
         })
         .then(function (r) { return r.json(); })
         .then(function (json) {
             if (json.redirect) { window.location.href = json.redirect; return; }
 
-            if (json.error) {
-                errBox.textContent = Object.values(json.error).join(' ');
-                errBox.hidden = false;
-                return;
-            }
+            var text = problem(json);
+            if (text) { fail(text); return; }
+
+            codeBox.hidden = true;
+            codeInput.value = '';
 
             okBox.hidden = false;
             clearTimeout(okBox._t);
             okBox._t = setTimeout(function () { okBox.hidden = true; }, 3000);
-        })
-        .catch(function () {
-            errBox.textContent = 'Помилка. Спробуйте ще раз.';
-            errBox.hidden = false;
         });
-    });
-})();
-
-/* кнопка коду для e-mail активна лише коли адреса нова і валідна */
-(function () {
-    var row = document.querySelector('[data-email-row]');
-    if (!row) return;
-    var input = row.querySelector('input[name="email"]');
-    var btn = row.querySelector('[data-code-trigger]');
-    var current = (row.getAttribute('data-current-email') || '').trim().toLowerCase();
-
-    function sync() {
-        var v = input.value.trim().toLowerCase();
-        var ok = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) && v !== current;
-        btn.disabled = !ok;
-        btn.classList.toggle('is-disabled', !ok);
     }
 
-    input.addEventListener('input', sync);
-    input.addEventListener('blur', sync);
-    sync();
+    // шість цифр набрано — надсилаємо форму самі (автопідтвердження)
+    if (codeInput) {
+        codeInput.addEventListener('input', function () {
+            codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 6);
+
+            if (codeInput.value.length === 6) {
+                window.setTimeout(function () {
+                    form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
+                }, 120);
+            }
+        });
+    }
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        errBox.hidden = true;
+        okBox.hidden = true;
+
+        var next = emailInput ? emailInput.value.trim().toLowerCase() : current;
+        var changed = next !== '' && next !== current;
+
+        if (!changed) {
+            save().catch(function () { fail(); });
+            return;
+        }
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(next)) {
+            fail('{{ error_email|default("Вкажіть коректний e-mail.") }}');
+            return;
+        }
+
+        // код уже введено — підтверджуємо пошту й одразу зберігаємо решту
+        if (!codeBox.hidden && codeInput.value.trim() !== '') {
+            post('index.php?route=common/user_popup/verifyCode', { email: next, code: codeInput.value.trim() })
+                .then(function (json) {
+                    var text = problem(json);
+                    if (text) { fail(text); return; }
+
+                    current = next;
+                    if (row) row.setAttribute('data-current-email', next);
+
+                    return save();
+                })
+                .catch(function () { fail(); });
+
+            return;
+        }
+
+        post('index.php?route=common/user_popup/sendCode', { type: 'email', email: next })
+            .then(function (json) {
+                var text = problem(json);
+                if (text) { fail(text); return; }
+
+                codeBox.hidden = false;
+                codeNote.textContent = json.message || '{{ text_code_sent|default("Код надіслано на нову адресу.") }}';
+                codeInput.focus();
+            })
+            .catch(function () { fail(); });
+    });
 })();
 </script>
 {{ footer }}

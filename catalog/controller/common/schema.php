@@ -38,7 +38,11 @@ class ControllerCommonSchema extends Controller {
 			$this->groupSite('https://hydrophob.com.ua/'),
 			'https://hydrophob.in.ua/',
 			'https://t.me/Hydrophob1',
-			'https://www.tiktok.com/@hydrophob.ua'
+			'https://www.tiktok.com/@hydrophob.ua',
+			'https://www.youtube.com/@hydrophobua',
+			// Instagram/Facebook — ті самі адреси, що у футері (з налаштувань), якщо задані
+			trim((string)$this->config->get('config_instagram')),
+			trim((string)$this->config->get('config_facebook'))
 		)));
 
 		$telephone = trim((string)$this->config->get('config_telephone'));

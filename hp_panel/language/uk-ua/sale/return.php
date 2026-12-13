@@ -14,6 +14,7 @@ $_['text_product'] = 'Товари';
 $_['text_history'] = 'Додати';
 
 // Column
+$_['text_history_add']     = 'Додати в історію';
 $_['column_return_id'] = '№ Повернення';
 $_['column_order_id'] = '№ Замовлення';
 $_['column_customer'] = 'Клієнт';

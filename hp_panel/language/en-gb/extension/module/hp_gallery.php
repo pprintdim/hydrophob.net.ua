@@ -16,3 +16,6 @@ $_['text_move_down']   = 'Move down';
 $_['error_permission'] = 'You do not have permission to modify this module!';
 $_['error_name']       = 'Module name must be between 3 and 64 characters!';
 $_['error_item_image'] = 'Every tile needs an image (a photo or a video poster)!';
+
+// SEO плитки (вікно за олівцем)
+$_['text_seo'] = 'SEO зображення';

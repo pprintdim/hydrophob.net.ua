@@ -1,16 +1,38 @@
 {{ header }}
     <main class="main" id="content">
-        <section class="about" id="error-not-found">
+        <section class="about nf" id="error-not-found">
             <div class="container">
                 <div class="about__inner">
-					<h1 class="about__title page-title">{{ heading_title }}</h1>
-					<p class="about__descr">{{ text_error }}<br/>&nbsp;<br/>&nbsp;<hr/><br/>&nbsp;</p>
-					<div class="buttons clearfix">
-						<div class="pull-right"><a href="{{ continue }}" class="btn btn-primary">{{ button_continue }}</a></div>
-					</div>
-					{{ content_bottom }}
+                    <div class="nf__box">
+                        <p class="nf__code" aria-hidden="true">404</p>
+                        <h1 class="about__title page-title nf__title">{{ heading_title }}</h1>
+                        <p class="nf__text">{{ text_error }}</p>
+                        <p class="nf__text">{{ text_search_hint }}</p>
+
+                        {# той самий пошук, що на сторінці каталогу: GET search= на product/search #}
+                        <form class="catalog__search nf__search" method="get" action="{{ search_action }}" role="search">
+                            <input class="catalog__search-input" type="search" name="search" placeholder="{{ entry_search }}" aria-label="{{ entry_search }}" autocomplete="off">
+                            <button type="submit" class="catalog__search-btn" aria-label="{{ button_search }}">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                            </button>
+                        </form>
+
+                        {% if categories %}
+                        <p class="nf__label">{{ text_popular }}</p>
+                        <ul class="checkout__empty-links nf__links">
+                            {% for category in categories %}
+                            <li><a href="{{ category.href }}">{{ category.name }}</a></li>
+                            {% endfor %}
+                        </ul>
+                        {% endif %}
+
+                        <a href="{{ continue }}" class="btn-2 nf__home">{{ button_home }}
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                        </a>
+                    </div>
+                    {{ content_bottom }}
                 </div>
             </div>
         </section>
-	</main>
+    </main>
 {{ footer }}

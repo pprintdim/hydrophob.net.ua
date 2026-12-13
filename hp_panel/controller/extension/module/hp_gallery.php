@@ -121,10 +121,10 @@ class ControllerExtensionModuleHpGallery extends Controller {
 			$this->error['name'] = $this->language->get('error_name');
 		}
 
-		// плитка без зображення: для відео постер обов'язковий, для фото — саме фото
+		// плитка має нести або фото, або відео — постер для відео ріжеться сам
 		if (!empty($this->request->post['items'])) {
 			foreach ($this->request->post['items'] as $item) {
-				if (empty($item['image'])) {
+				if (empty($item['image']) && empty($item['video'])) {
 					$this->error['warning'] = $this->language->get('error_item_image');
 
 					break;

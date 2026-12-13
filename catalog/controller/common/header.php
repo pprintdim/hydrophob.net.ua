@@ -17,6 +17,10 @@ class ControllerCommonHeader extends Controller {
 		// GA4: ідентифікатор і тестовий режим налаштовуються в панелі (СЕО-мета).
 		// Порожній id — тег не підключається взагалі.
 		$data['ga4_id'] = trim((string)$this->config->get('config_ga4_id'));
+		// тег Google Ads — той самий gtag, другий config
+		$data['ads_id'] = trim((string)$this->config->get('config_ads_id'));
+		// Google Tag Manager: коли задано — GA4 і Ads вантажаться з контейнера, прямий gtag не потрібен
+		$data['gtm_id'] = trim((string)$this->config->get('config_gtm_id'));
 		$data['ga4_debug'] = (bool)$this->config->get('config_ga4_debug');
 		// ціни в подіях беруться з карток на сторінці — тобто в поточній валюті
 		$data['ga4_currency'] = isset($this->session->data['currency'])
@@ -48,6 +52,20 @@ class ControllerCommonHeader extends Controller {
 				header('X-Robots-Tag: noindex, nofollow', true);
 			}
 		}
+
+		// Фінальна нормалізація meta: title ≤ 60 (короткий — з брендом), description ≤ 160.
+		// Ручні значення з БД не переписуємо по суті, лише доводимо до меж видачі.
+		$seo_404 = $this->registry->has('seo_404');
+		$current_route = isset($this->request->get['route']) ? (string)$this->request->get['route'] : 'common/home';
+		$final_title = self::finalTitle((string)$this->document->getTitle(), html_entity_decode((string)$this->config->get('config_name'), ENT_QUOTES, 'UTF-8'), $current_route === 'common/home');
+		$final_description = self::finalDescription((string)$this->document->getDescription());
+
+		if ($final_description === '' && !$seo_404 && (string)$this->config->get('config_language') === (string)($this->registry->has('config_language_default') ? $this->registry->get('config_language_default') : $this->config->get('config_language'))) {
+			$final_description = self::finalDescription((string)$this->config->get('config_meta_description'));
+		}
+
+		$this->document->setTitle($final_title);
+		$this->document->setDescription($final_description);
 
 		$data['title'] = $this->document->getTitle();
 
@@ -202,7 +220,12 @@ class ControllerCommonHeader extends Controller {
 			}
 		}
 
-		if (!$canonical) {
+		if ($seo_404) {
+			// сторінка 404 не має ні canonical, ні альтернатив
+			$data['canonical'] = '';
+			$data['hreflangs'] = array();
+			$canonical = rtrim($server, '/') . strtok(isset($this->request->server['REQUEST_URI']) ? $this->request->server['REQUEST_URI'] : '/', '?');
+		} elseif (!$canonical) {
 			$path = isset($this->request->server['REQUEST_URI']) ? $this->request->server['REQUEST_URI'] : '/';
 			$canonical = rtrim($server, '/') . strtok($path, '?');
 
@@ -256,6 +279,70 @@ class ControllerCommonHeader extends Controller {
 		$data['asset_version'] = self::assetVersion();
 
 		return $this->load->view('common/header', $data);
+	}
+
+	/**
+	 * <title> у межах видачі: не довший за 60 знаків, без голих коротких назв.
+	 */
+	public static function finalTitle($title, $brand, $is_home = false) {
+		$text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($title), ENT_QUOTES, 'UTF-8')));
+
+		if ($text === '') {
+			return '';
+		}
+
+		$brand = trim($brand) !== '' ? trim($brand) : 'Hydrophob';
+		$suffix_re = '/\s*[—–|\-]\s*' . preg_quote($brand, '/') . '\s*$/iu';
+
+		if (mb_strlen($text) > 60) {
+			// бренд у кінці — перший кандидат на викидання
+			$text = preg_replace($suffix_re, '', $text);
+		}
+
+		if (mb_strlen($text) > 60) {
+			$cut = mb_substr($text, 0, 60);
+			$space = mb_strrpos($cut, ' ');
+
+			if ($space !== false && $space >= 30) {
+				$cut = mb_substr($cut, 0, $space);
+			}
+
+			$text = rtrim($cut, " ,;:.—–-|/(");
+		} elseif (!$is_home && mb_strlen($text) < 30 && mb_stripos($text, $brand) === false && mb_strlen($text) + mb_strlen($brand) + 3 <= 60) {
+			$text .= ' — ' . $brand;
+		}
+
+		return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+	}
+
+	/**
+	 * meta description ≤ 160: різ по кінцю речення, інакше по слову.
+	 */
+	public static function finalDescription($description) {
+		$text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($description), ENT_QUOTES, 'UTF-8')));
+
+		if ($text === '') {
+			return '';
+		}
+
+		if (mb_strlen($text) > 160) {
+			$cut = mb_substr($text, 0, 160);
+
+			if (preg_match('/^(.{80,}[.!?])(\s|$)/us', $cut, $m)) {
+				$text = $m[1];
+			} else {
+				$cut = mb_substr($text, 0, 157);
+				$space = mb_strrpos($cut, ' ');
+
+				if ($space !== false && $space >= 80) {
+					$cut = mb_substr($cut, 0, $space);
+				}
+
+				$text = rtrim($cut, " ,;:—–-") . '…';
+			}
+		}
+
+		return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
 	}
 
 	/**

@@ -28,31 +28,13 @@
         <h3 class="panel-title"><i class="fa fa-pencil"></i> {{ text_edit }}</h3>
       </div>
       <div class="panel-body">
-        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-hp-reviews-teaser" class="form-horizontal">
+        <form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-hp-reviews-teaser" class="form-horizontal" data-hydro-tabs>
+          <div class="hydro-tab" data-tab-title="{{ tab_general|default('Основні') }}" data-tab-icon="fa-sliders">
           <div class="form-group required">
             <label class="col-sm-2 control-label" for="input-name">{{ entry_name }}</label>
             <div class="col-sm-10">
               <input type="text" name="name" value="{{ name }}" placeholder="{{ entry_name }}" id="input-name" class="form-control" />
               {% if error_name %}<div class="text-danger">{{ error_name }}</div>{% endif %}
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label class="col-sm-2 control-label" for="input-light">
-              <span data-toggle="tooltip" title="{{ help_light }}">{{ entry_light }}</span>
-            </label>
-            <div class="col-sm-10">
-              <label class="checkbox-inline" style="padding-top:7px">
-                <input type="hidden" name="light" value="0" />
-                <input type="checkbox" name="light" value="1" id="input-light"{% if light %} checked="checked"{% endif %} /> {{ text_light_on }}
-              </label>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label class="col-sm-2 control-label" for="input-limit">{{ entry_limit }}</label>
-            <div class="col-sm-10">
-              <input type="text" name="limit" value="{{ limit }}" placeholder="{{ entry_limit }}" id="input-limit" class="form-control" />
             </div>
           </div>
 
@@ -74,6 +56,28 @@
             </div>
             {% endfor %}
           </div>
+          </div>
+
+          <div class="hydro-tab" data-tab-title="{{ tab_display|default('Показ') }}" data-tab-icon="fa-eye">
+
+          <div class="form-group">
+            <label class="col-sm-2 control-label" for="input-light">
+              <span data-toggle="tooltip" title="{{ help_light }}">{{ entry_light }}</span>
+            </label>
+            <div class="col-sm-10">
+              <label class="checkbox-inline" style="padding-top:7px">
+                <input type="hidden" name="light" value="0" />
+                <input type="checkbox" name="light" value="1" id="input-light"{% if light %} checked="checked"{% endif %} /> {{ text_light_on }}
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="col-sm-2 control-label" for="input-limit">{{ entry_limit }}</label>
+            <div class="col-sm-10">
+              <input type="text" name="limit" value="{{ limit }}" placeholder="{{ entry_limit }}" id="input-limit" class="form-control" />
+            </div>
+          </div>
 
           <div class="form-group">
             <label class="col-sm-2 control-label" for="input-status">{{ entry_status }}</label>
@@ -89,32 +93,13 @@
               </select>
             </div>
           </div>
-        </form>
+          </div>
+</form>
       </div>
     </div>
   </div>
   <script type="text/javascript"><!--
-// один глобальний перемикач мов на всю форму
-(function () {
-  var tabs = document.querySelectorAll('#language a[data-lang]');
-
-  function show(language_id) {
-    document.querySelectorAll('.js-lang').forEach(function (block) {
-      block.hidden = !block.classList.contains('js-lang-' + language_id);
-    });
-
-    tabs.forEach(function (tab) {
-      tab.parentNode.classList.toggle('active', tab.dataset.lang === language_id);
-    });
-  }
-
-  tabs.forEach(function (tab) {
-    tab.addEventListener('click', function (event) {
-      event.preventDefault();
-      show(tab.dataset.lang);
-    });
-  });
-})();
+// мовний перемикач і повторювач обслуговують спільні hydro-*.js (шапка адмінки)
 //--></script>
 </div>
 {{ footer }}

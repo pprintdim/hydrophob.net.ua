@@ -50,6 +50,14 @@ class ControllerProductCategory extends Controller {
 			'href' => $this->url->link('common/home')
 		);
 
+		// «Каталог» другою крихтою — крім самої сторінки каталогу
+		$root = $this->catalogRootCrumb();
+		$first_id = (int)current(array_filter(array_map('intval', explode('_', (string)($this->request->get['path'] ?? '')))));
+
+		if ($root && $first_id !== $root['id']) {
+			$data['breadcrumbs'][] = $root['crumb'];
+		}
+
 		if (isset($this->request->get['path'])) {
 			$url = '';
 
@@ -606,6 +614,14 @@ class ControllerProductCategory extends Controller {
 			// версія статики для скриптів шаблону — щоб правки доходили без ручного ?v=
 			$data['asset_version'] = ControllerCommonHeader::assetVersion();
 
+
+			// Вкладка «Галерея» в каталозі: та сама добірка, що на окремій сторінці
+			$this->load->model('setting/module');
+
+			$gallery_setting = $this->model_setting_module->getFirstModuleByCode('hp_gallery');
+
+			$data['gallery_module'] = $gallery_setting ? $this->load->controller('extension/module/hp_gallery', $gallery_setting) : '';
+
 			$this->response->setOutput($this->load->view('product/category', $data));
 		} else {
 			$url = '';
@@ -643,6 +659,14 @@ class ControllerProductCategory extends Controller {
 
 			$data['continue'] = $this->url->link('common/home');
 
+			// 404: без canonical і з noindex (header.php читає цей прапорець)
+			$this->registry->set('seo_404', true);
+			$this->registry->set('seo_meta_robots', 'noindex, follow');
+
+			if (!headers_sent()) {
+				header('X-Robots-Tag: noindex, follow', true);
+			}
+
 			$this->response->addHeader($this->request->server['SERVER_PROTOCOL'] . ' 404 Not Found');
 
 			$data['column_left'] = $this->load->controller('common/column_left');
@@ -654,5 +678,38 @@ class ControllerProductCategory extends Controller {
 
 			$this->response->setOutput($this->load->view('error/not_found', $data));
 		}
+	}
+
+	/**
+	 * Крихта «Каталог» — коренева сторінка каталогу (/katalog). Її id беремо з
+	 * ЧПУ, щоб не зашивати число: так крихти однакові на всіх сторінках групи
+	 * (Головна -> Каталог -> ланцюг категорій -> товар).
+	 */
+	private function catalogRootCrumb() {
+		$query = $this->db->query("SELECT query FROM " . DB_PREFIX . "seo_url WHERE keyword = 'katalog' LIMIT 1");
+
+		// ЧПУ кореня буває і як path=33, і як category_id=33 — приймаємо обидва
+		if (!$query->num_rows || !preg_match('/(?:path|category_id)=([0-9_]+)/', $query->row['query'], $match)) {
+			return null;
+		}
+
+		$ids = array_filter(array_map('intval', explode('_', $match[1])));
+		$root_id = (int)end($ids);
+
+		$this->load->model('catalog/category');
+
+		$category_info = $this->model_catalog_category->getCategory($root_id);
+
+		if (!$category_info) {
+			return null;
+		}
+
+		return array(
+			'id'    => $root_id,
+			'crumb' => array(
+				'text' => $category_info['name'],
+				'href' => $this->url->link('product/category', 'path=' . $root_id)
+			)
+		);
 	}
 }

@@ -60,13 +60,23 @@
         modal.classList.add('is-open');
         modal.setAttribute('aria-hidden', 'false');
         document.body.classList.add('rvm-open');
+
+        // спільна пастка фокусу; без утиліти — старий ручний варіант
+        if (window.hpModalA11y) window.hpModalA11y.open(modal, { opener: lastFocus });
     }
 
     function close() {
+        if (!modal.classList.contains('is-open')) return;
+
         modal.classList.remove('is-open');
         modal.setAttribute('aria-hidden', 'true');
         document.body.classList.remove('rvm-open');
-        if (lastFocus) lastFocus.focus();
+
+        if (window.hpModalA11y) {
+            window.hpModalA11y.close(modal);
+        } else if (lastFocus) {
+            lastFocus.focus();
+        }
     }
 
     document.querySelectorAll('[data-review-open]').forEach(function (b) {
@@ -177,8 +187,15 @@
             }).then(function (json) {
                 btn.disabled = false;
 
-                if (json && json.error) {
-                    errBox.textContent = json.error[Object.keys(json.error)[0]];
+                if (json && (json.error || json.errors)) {
+                    // спільна форма відповіді групи: рядок або мапа полів
+                    var fields = (json.errors && typeof json.errors === 'object')
+                        ? json.errors
+                        : (json.error && typeof json.error === 'object' ? json.error : {});
+                    var keys = Object.keys(fields);
+
+                    errBox.textContent = (typeof json.error === 'string' && json.error)
+                        || (keys.length ? fields[keys[0]] : '');
                     errBox.hidden = false;
                 }
             });

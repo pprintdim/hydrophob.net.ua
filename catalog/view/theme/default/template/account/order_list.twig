@@ -12,10 +12,21 @@
         <div id="content">{{ content_top }}
             <h1 class="account__title page-name">{{ heading_title }}</h1>
 
+            {% if group_sites %}
+            {# вкладки: цей магазин + кожен інший магазин групи #}
+            <ul class="hp-store-tabs" data-store-tabs>
+                <li class="is-active"><a href="#" data-store-tab="self">{{ text_this_store }}</a></li>
+                {% for site in group_sites %}
+                <li><a href="#" data-store-tab="{{ site.key }}"{% if site.badge_color %} style="--store-color: {{ site.badge_color }}"{% endif %}>{{ site.name }} <span class="hp-store-tabs__count">{{ site.total }}</span></a></li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+
+            <div data-store-pane="self">
             {% if orders %}
             <div class="order-list">
                 {% for order in orders %}
-                <div class="order" data-order>
+                <div class="order" id="order-{{ order.order_id }}" data-order>
                     <button type="button" class="order__row" data-order-toggle data-details="{{ order.details }}" aria-expanded="false">
                         <span class="order__col order__col--id">
                             <span class="order__label">{{ column_order_id|default('Замовлення') }}</span>
@@ -29,7 +40,7 @@
                             <span class="order__label">{{ column_total|default('Сума') }}</span>
                             <span class="order__value">{{ order.total }}</span>
                         </span>
-                        <span class="order__status">{{ order.status }}</span>
+                        <span class="order__status is-{{ order.status_kind }}">{{ order.status }}</span>
                         <span class="order__chevron" aria-hidden="true">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                         </span>
@@ -53,16 +64,98 @@
                 </a>
             </div>
             {% endif %}
+            </div>
 
-            {{ group_orders }}
+            {% for site in group_sites %}
+            <div data-store-pane="{{ site.key }}" hidden>
+                {% if site.orders %}
+                <div class="order-list" data-store-list data-page-size="{{ group_page_size }}">
+                    {% for order in site.orders %}
+                    {# картка з іншого магазину розкривається так само, як своя;
+                       склад уже в розмітці (панель позначена як завантажена),
+                       решта лишається в тому магазині — туди й веде кнопка #}
+                    <div class="order order--remote" data-order{% if loop.index > group_page_size %} hidden{% endif %}>
+                        <button type="button" class="order__row" data-order-toggle aria-expanded="false">
+                            <span class="order__col order__col--id">
+                                <span class="order__label">{{ column_order_id|default('Замовлення') }}</span>
+                                <span class="order__value">№{{ order.order_id }}</span>
+                            </span>
+                            <span class="order__col">
+                                <span class="order__label">{{ column_date_added|default('Дата') }}</span>
+                                <span class="order__value">{{ order.date_added }}</span>
+                            </span>
+                            <span class="order__col">
+                                <span class="order__label">{{ column_total|default('Сума') }}</span>
+                                <span class="order__value">{{ order.total }}</span>
+                            </span>
+                            <span class="order__status is-{{ order.status_kind }}">{{ order.status }}</span>
+                            <span class="order__chevron" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                            </span>
+                        </button>
+                        <div class="order__panel order__panel--remote" data-order-details data-loaded="1" hidden>
+                            {% if order.products %}
+                            <div class="order__items">
+                                {% for product in order.products %}
+                                <div class="order__item{% if not product.image %} order__item--plain{% endif %}">
+                                    {% if product.image %}<img class="order__item-img" src="{{ product.image }}" alt="{{ product.name }}" width="48" height="48" loading="lazy">{% endif %}
+                                    <div class="order__item-body">
+                                        <p class="order__item-title">{{ product.name }}</p>
+                                        <p class="order__item-qty">{{ product.quantity }} {{ text_qty_short }}{% if product.model %} · {{ product.model }}{% endif %}</p>
+                                    </div>
+                                    <span class="order__item-total">{{ product.total }}</span>
+                                </div>
+                                {% endfor %}
+                            </div>
 
-            {{ content_bottom }}</div>
+                            <div class="order__meta">
+                                <div>
+                                    <p class="order__label">{{ column_total|default('Сума') }}</p>
+                                    <p class="order__value">{{ order.total }}</p>
+                                </div>
+                            </div>
+                            {% endif %}
+
+                            <p class="order__note">{{ text_remote_note }}</p>
+                            <a class="btn-2" href="{{ order.open_href }}" rel="nofollow">{{ text_open_on_site }}
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg>
+                            </a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="account__pagination" data-store-pagination hidden></div>
+                {% else %}
+                <p class="account__empty-title">{{ text_group_empty }}</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+
+        </div>
         {{ column_right }}</div>
     </div>
 </section>
+
+{# модулі низу сторінки мають власний .container, тому живуть поза
+   контентною колонкою — інакше вкладений контейнер вилазить за її межі #}
+{{ content_bottom }}
 </main>
 <script>
 /* Деталі замовлення розкриваються в самому списку — окремої сторінки немає */
+/* прийшли з сусіднього магазину за якорем #order-N — одразу розкриваємо це замовлення */
+function hpOpenHashed() {
+    var match = /^#order-(\d+)$/.exec(window.location.hash || '');
+    if (!match) return;
+
+    var box = document.getElementById('order-' + match[1]);
+    if (!box) return;
+
+    var btn = box.querySelector('[data-order-toggle]');
+    if (btn && btn.getAttribute('aria-expanded') !== 'true') btn.click();
+
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 document.querySelectorAll('[data-order-toggle]').forEach(function (btn) {
     btn.addEventListener('click', function () {
         var box = btn.closest('[data-order]');
@@ -85,5 +178,91 @@ document.querySelectorAll('[data-order-toggle]').forEach(function (btn) {
         }
     });
 });
+
+hpOpenHashed();
+window.addEventListener('hashchange', hpOpenHashed);
+</script>
+<script>
+/* Вкладки замовлень по магазинах групи + пагінація всередині вкладки.
+   Замовлення інших магазинів приходять одним пакетом, тому гортаємо їх на
+   місці, без зайвих запитів; вкладка цього магазину має власну серверну
+   пагінацію і тут не чіпається. */
+(function () {
+    var tabs = document.querySelector('[data-store-tabs]');
+    if (!tabs) return;
+
+    function panes() {
+        return document.querySelectorAll('[data-store-pane]');
+    }
+
+    tabs.addEventListener('click', function (event) {
+        var link = event.target.closest('[data-store-tab]');
+        if (!link) return;
+
+        event.preventDefault();
+
+        var key = link.getAttribute('data-store-tab');
+
+        panes().forEach(function (pane) {
+            pane.hidden = pane.getAttribute('data-store-pane') !== key;
+        });
+
+        tabs.querySelectorAll('li').forEach(function (li) {
+            li.classList.toggle('is-active', li.contains(link));
+        });
+
+        try { sessionStorage.setItem('hp-store-tab', key); } catch (e) {}
+    });
+
+    // пагінація списків інших магазинів
+    document.querySelectorAll('[data-store-list]').forEach(function (list) {
+        var size = Number(list.getAttribute('data-page-size')) || 10;
+        var items = Array.prototype.slice.call(list.children);
+        var box = list.parentNode.querySelector('[data-store-pagination]');
+
+        if (!box || items.length <= size) return;
+
+        var pages = Math.ceil(items.length / size);
+
+        function show(page) {
+            items.forEach(function (item, index) {
+                item.hidden = index < (page - 1) * size || index >= page * size;
+            });
+
+            box.querySelectorAll('a').forEach(function (a) {
+                a.parentNode.classList.toggle('active', Number(a.dataset.page) === page);
+            });
+
+            list.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        var html = '<ul class="pagination">';
+
+        for (var i = 1; i <= pages; i++) {
+            html += '<li' + (i === 1 ? ' class="active"' : '') + '><a href="#" data-page="' + i + '">' + i + '</a></li>';
+        }
+
+        box.innerHTML = html + '</ul>';
+        box.hidden = false;
+
+        box.addEventListener('click', function (event) {
+            var link = event.target.closest('a[data-page]');
+            if (!link) return;
+
+            event.preventDefault();
+            show(Number(link.dataset.page));
+        });
+    });
+
+    // повертаємось на ту саму вкладку
+    var saved = null;
+
+    try { saved = sessionStorage.getItem('hp-store-tab'); } catch (e) {}
+
+    if (saved) {
+        var link = tabs.querySelector('[data-store-tab="' + saved + '"]');
+        if (link) link.click();
+    }
+})();
 </script>
 {{ footer }}

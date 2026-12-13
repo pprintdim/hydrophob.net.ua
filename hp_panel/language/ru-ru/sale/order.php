@@ -87,6 +87,7 @@ $_['entry_firstname']            = 'Имя, Отчество';
 $_['entry_lastname']             = 'Фамилия';
 $_['entry_email']                = 'E-Mail';
 $_['entry_telephone']            = 'Телефон';
+$_['entry_fax'] = 'Факс';
 $_['entry_address']              = 'Выбрать адрес';
 $_['entry_company']              = 'Компания';
 $_['entry_address_1']            = 'Адрес 1';

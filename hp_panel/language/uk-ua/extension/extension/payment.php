@@ -7,6 +7,7 @@ $_['text_success'] = 'Налаштування успішно оновлені!'
 $_['text_list'] = 'Список способів оплати';
 
 // Column
+$_['text_recommended']  = '';
 $_['column_name'] = 'Спосіб оплати';
 $_['column_status'] = 'Статус';
 $_['column_sort_order'] = 'Порядок сортування';

@@ -48,10 +48,8 @@
                     <div class="account__field">
                         <label for="input-email">{{ entry_email }}</label>
                         <div class="account__email-row" data-email-row data-current-email="{{ email }}">
-                            <input type="email" name="email" value="{{ email }}" placeholder="{{ entry_email }}" id="input-email" data-code-email />
-                            <button type="button" class="btn-2 account__email-code" data-code-trigger data-code-type="email" data-code-title="{{ otp_email_title|default('Підтвердження нової пошти') }}" title="{{ otp_get_code|default('Отримати код') }}" aria-label="{{ otp_get_code|default('Отримати код') }}" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg></button>
+                            <input type="email" name="email" value="{{ email }}" placeholder="{{ entry_email }}" id="input-email" />
                         </div>
-                        <p class="account__hint account__hint--email">{{ text_email_change_hint|default('Щоб змінити e-mail, введіть нову адресу — надішлемо код підтвердження.') }}</p>
                         {% if error_email %}<div class="account__field-error">{{ error_email }}</div>{% endif %}
                     </div>
                     <div class="account__field">
@@ -179,10 +177,14 @@
             </div>
         </form>
 
-        {{ content_bottom }}</div>
+        </div>
         {{ column_right }}</div>
     </div>
 </section>
+
+{# модулі низу сторінки мають власний .container, тому живуть поза
+   контентною колонкою — інакше вкладений контейнер вилазить за її межі #}
+{{ content_bottom }}
 </main>
 <script type="text/javascript"><!--
 // Sort the custom fields
@@ -274,25 +276,4 @@ $('.time').datetimepicker({
 	pickDate: false
 });
 //--></script>
-<script>
-/* зміна e-mail: кнопка коду вмикається, лише коли нова адреса відрізняється від поточної */
-(function () {
-    var row = document.querySelector('[data-email-row]');
-    if (!row) return;
-    var input = row.querySelector('input[name="email"]');
-    var btn = row.querySelector('[data-code-trigger]');
-    var current = (row.getAttribute('data-current-email') || '').trim().toLowerCase();
-
-    function sync() {
-        var v = input.value.trim().toLowerCase();
-        var ok = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) && v !== current;
-        btn.disabled = !ok;
-        btn.classList.toggle('is-disabled', !ok);
-    }
-
-    input.addEventListener('input', sync);
-    input.addEventListener('blur', sync);
-    sync();
-})();
-</script>
 {{ footer }}

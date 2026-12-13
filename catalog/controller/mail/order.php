@@ -42,6 +42,11 @@ class ControllerMailOrder extends Controller {
 	}
 		
 	public function add($order_info, $order_status_id, $comment, $notify) {
+		// гість без пошти (оформлення без реєстрації): у замовленні прочерк «-» — листа покупцю не шлемо
+		if (!filter_var((string)$order_info['email'], FILTER_VALIDATE_EMAIL)) {
+			return;
+		}
+
 		// Check for any downloadable products
 		$download_status = false;
 
@@ -276,6 +281,10 @@ class ControllerMailOrder extends Controller {
 	}
 	
 	public function edit($order_info, $order_status_id, $comment, $notify = 0) {
+		if (!filter_var((string)$order_info['email'], FILTER_VALIDATE_EMAIL)) {
+			return;
+		}
+
 		$language = new Language($order_info['language_code']);
 		$language->load($order_info['language_code']);
 		$language->load('mail/order_edit');

@@ -1,5 +1,6 @@
 <?php
-// Submissions from the site forms (contact, dealer application) live here so
+// Submissions from the site forms (contact, dealer application, one-click
+// orders) live here so
 // they are not lost if a mail goes missing.
 class ControllerSaleLead extends Controller {
 	public function index() {
@@ -76,12 +77,15 @@ class ControllerSaleLead extends Controller {
 		$data['leads'] = array();
 
 		foreach ($this->model_sale_lead->getLeads($filter) as $result) {
+			// Контактів у списку немає: форми доступні лише авторизованим,
+			// тож достатньо посилання на картку покупця — там усе актуальне.
+			$customer_id = isset($result['customer_id']) ? (int)$result['customer_id'] : 0;
+
 			$data['leads'][] = array(
 				'lead_id'    => $result['lead_id'],
 				'form_name'  => $this->formName($result['form']),
-				'name'       => $result['name'],
-				'email'      => $result['email'],
-				'telephone'  => $result['telephone'],
+				'customer'   => $customer_id ? (trim((string)$result['customer_name']) ?: trim((string)$result['name'])) : '',
+				'customer_href' => $customer_id ? $this->url->link('customer/customer/edit', 'user_token=' . $this->session->data['user_token'] . '&customer_id=' . $customer_id, true) : '',
 				'status'     => $result['status'],
 				'date_added' => date($this->language->get('date_format_short'), strtotime($result['date_added'])),
 				'view'       => $this->url->link('sale/lead/view', 'user_token=' . $this->session->data['user_token'] . '&lead_id=' . $result['lead_id'], true),
@@ -91,9 +95,9 @@ class ControllerSaleLead extends Controller {
 
 		$data['forms'] = array(
 			array('code' => '', 'name' => $this->language->get('text_all_forms')),
-			array('code' => 'quick', 'name' => $this->language->get('text_form_quick')),
-			array('code' => 'question', 'name' => $this->language->get('text_form_question')),
-			array('code' => 'contact', 'name' => $this->language->get('text_form_contact'))
+			array('code' => 'contact', 'name' => $this->language->get('text_form_contact')),
+			array('code' => 'dealer', 'name' => $this->language->get('text_form_dealer')),
+			array('code' => 'fast_order', 'name' => $this->language->get('text_form_fast_order'))
 		);
 
 		$data['filter_form'] = $filter_form;
@@ -130,9 +134,9 @@ class ControllerSaleLead extends Controller {
 
 	private function formName($code) {
 		$names = array(
-			'quick'    => $this->language->get('text_form_quick'),
-			'question' => $this->language->get('text_form_question'),
-			'contact'  => $this->language->get('text_form_contact')
+			'contact' => $this->language->get('text_form_contact'),
+			'dealer'  => $this->language->get('text_form_dealer'),
+			'fast_order' => $this->language->get('text_form_fast_order')
 		);
 
 		return isset($names[$code]) ? $names[$code] : $code;
